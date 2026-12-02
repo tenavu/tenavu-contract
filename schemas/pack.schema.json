@@ -4,20 +4,37 @@
   "title": "tenavu country pack",
   "description": "A country pack of the tenavu contract 1.0: declarative, no code. Field-name synonyms per class and value detectors (a regular expression plus, optionally, one of the core's generic checksums). uk is the first pack; br is a contribution pack. Draft, 2026-12-02.",
   "type": "object",
-  "required": ["tenavu_pack", "name"],
+  "required": [
+    "tenavu_pack",
+    "name"
+  ],
   "additionalProperties": false,
   "properties": {
-    "tenavu_pack": { "description": "Version of the pack format.", "const": 1 },
-    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "description": { "type": "string" },
+    "tenavu_pack": {
+      "description": "Version of the pack format.",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string"
+    },
     "names": {
       "description": "Field names (normalised as in the policy) that belong to each class.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "secret": { "$ref": "#/$defs/names" },
-        "pci": { "$ref": "#/$defs/names" },
-        "personal": { "$ref": "#/$defs/names" }
+        "secret": {
+          "$ref": "#/$defs/names"
+        },
+        "pci": {
+          "$ref": "#/$defs/names"
+        },
+        "personal": {
+          "$ref": "#/$defs/names"
+        }
       }
     },
     "detectors": {
@@ -25,30 +42,101 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "class", "regex"],
+        "required": [
+          "id",
+          "class",
+          "regex"
+        ],
         "properties": {
-          "id": { "description": "Unique across packs: <pack>_<thing>.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-          "class": { "enum": ["secret", "pci", "personal"] },
-          "regex": { "description": "Java regular expression; the match is replaced, not the whole string.", "type": "string", "minLength": 1 },
+          "id": {
+            "description": "Unique across packs: <pack>_<thing>.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "class": {
+            "enum": [
+              "secret",
+              "pci",
+              "personal"
+            ]
+          },
+          "regex": {
+            "description": "Java regular expression; the match is replaced, not the whole string.",
+            "type": "string",
+            "minLength": 1
+          },
           "checksum": {
             "description": "A generic checksum from the core, run on the digits of the match; a match that fails it is left alone.",
             "type": "object",
             "additionalProperties": false,
-            "required": ["algorithm"],
+            "required": [
+              "algorithm"
+            ],
             "properties": {
-              "algorithm": { "enum": ["luhn", "mod97", "mod11"] },
+              "algorithm": {
+                "enum": [
+                  "luhn",
+                  "mod97",
+                  "mod11"
+                ]
+              },
               "weights": {
                 "description": "For mod11: the weight of each digit before the check digit.",
                 "type": "array",
-                "items": { "type": "integer", "minimum": 1 }
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "algorithm": {
+                      "const": "mod11"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "weights"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "algorithm": {
+                      "enum": [
+                        "luhn",
+                        "mod97"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "weights"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       }
     }
   },
   "$defs": {
-    "names": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
   }
 }

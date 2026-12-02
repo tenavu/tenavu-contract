@@ -4,36 +4,75 @@
   "title": "tenavu problem",
   "description": "The error body of the tenavu contract 1.0: RFC 9457 Problem Details, media type application/problem+json. Never carries error.description, error.detailedDescription, a stack trace or the body of a called system that is not a tenavu problem of the same type base. Draft, 2026-12-02.",
   "type": "object",
-  "required": ["type", "title", "status", "correlationId"],
+  "required": [
+    "type",
+    "title",
+    "status",
+    "correlationId"
+  ],
   "properties": {
     "type": {
       "description": "type base + slug. The base comes from tenavu.errors.type_base; without it, urn:tenavu:problem:.",
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:.+$"
     },
-    "title": { "description": "Fixed per type (RFC 9457 3.1.3).", "type": "string", "minLength": 1 },
-    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
-    "detail": { "description": "Safe, human text for this occurrence; written by the application or the table, never taken from a Mule error.", "type": "string" },
-    "instance": { "type": "string", "format": "uri-reference" },
-    "correlationId": { "description": "The correlation id of the request, the same as tenavu.correlation_id in the log.", "type": "string", "minLength": 1 },
+    "title": {
+      "description": "Fixed per type (RFC 9457 3.1.3).",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599
+    },
+    "detail": {
+      "description": "Safe, human text for this occurrence; written by the application or the table, never taken from a Mule error.",
+      "type": "string"
+    },
+    "instance": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "correlationId": {
+      "description": "The correlation id of the request, the same as tenavu.correlation_id in the log.",
+      "type": "string",
+      "minLength": 1
+    },
     "errors": {
       "description": "Validation errors (status 400), one per problem found.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["detail"],
+        "required": [
+          "detail"
+        ],
         "properties": {
-          "detail": { "type": "string" },
-          "pointer": { "description": "JSON Pointer into the request body.", "type": "string" },
-          "parameter": { "description": "Name of the query or path parameter.", "type": "string" },
-          "header": { "description": "Name of the request header.", "type": "string" }
+          "detail": {
+            "type": "string"
+          },
+          "pointer": {
+            "description": "JSON Pointer into the request body.",
+            "type": "string"
+          },
+          "parameter": {
+            "description": "Name of the query or path parameter.",
+            "type": "string"
+          },
+          "header": {
+            "description": "Name of the request header.",
+            "type": "string"
+          }
         },
         "additionalProperties": false
       }
     }
   },
   "patternProperties": {
-    "^[A-Za-z][A-Za-z0-9_]{2,}$": { "description": "Extension members an application adds (RFC 9457 section 4: a letter, then letters, digits or _, at least 3 characters)." }
+    "^[A-Za-z][A-Za-z0-9_]{2,}$": {
+      "description": "Extension members an application adds (RFC 9457 section 4: a letter, then letters, digits or _, at least 3 characters)."
+    }
   },
   "additionalProperties": false
 }

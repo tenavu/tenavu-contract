@@ -4,7 +4,7 @@ The contract every tenavu connector implements: the log event, the data policy, 
 
 ## 1. Log event
 
-One line of JSON per event, with flat dotted keys at the top level, named after the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/general/naming/) (lowercase, dots, snake_case). What belongs to the family uses `tenavu.*`; `tenavu.*` and `otel.*` are reserved. Any other dotted key is accepted (a semantic convention attribute, or a company attribute with a reverse-domain prefix). Only two values are nested: `tenavu.content` and `tenavu.payload`. The same object goes to log4j2 and to the operation's `target`.
+One line of JSON per event, with flat dotted keys at the top level, named after the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/general/naming/) (lowercase, dots, snake_case). What belongs to the family uses `tenavu.*`; `tenavu.*` and `otel.*` are reserved. Any other dotted key is accepted (a semantic convention attribute, or a company attribute with a reverse-domain prefix), with a string, number, boolean or array-of-those value. Only two values are nested: `tenavu.content` and `tenavu.payload`. The same object goes to log4j2 and to the operation's `target`.
 
 ```json
 {
@@ -41,7 +41,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `tenavu.contract.version` | yes | Attributes | `"1.0"` (major.minor) |
 | `tenavu.correlation_id` | yes | Attributes | Mule's `correlationId` |
 | `tenavu.flow.name`, `tenavu.trace_point` | no | Attributes | trace points: `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
-| `tenavu.masked_fields` | when masked | Attributes | paths, NEVER values; `[]` stands for any array index; at most 50 |
+| `tenavu.masked_fields` | when masked | Attributes | paths (starting at `content`, `payload`, `body`, `exception.message` or `user.id`), NEVER values; `[]` stands for any array index; at most 50 |
 | `tenavu.truncated` | when cut | Attributes | see size |
 | `tenavu.content` | no | Attributes | what the application chose to log, masked |
 | `tenavu.payload` | no | Attributes | TRACE or DEBUG only, and only with `tenavu.payload.enabled=true` in the environment |
@@ -78,7 +78,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Neutral detectors**, on in `default` mode and switchable by policy: e-mail, IBAN (mod 97), E.164 phone number, IP address (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Modes:** `default` (names, classes and detectors) and `strict` (only what is in `allow` passes; the rest becomes `[REDACTED]`). In `default`, `allow` exempts a field from name rules and neutral detectors; the floor always applies.
+**Modes:** `default` (names, classes and detectors) and `strict` (only what is in `allow` passes; the rest becomes `[REDACTED]`). In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
 
 **Layers**, in this order; a later layer overrides an earlier one and none goes below the floor:
 
@@ -200,6 +200,6 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 
 ## 5. Versioning
 
-- **SemVer of the contract**, independent of the connectors. Major: a field removed or renamed, a meaning changed, a default loosened. Minor: an optional field, a slug, a detector or a pack added. Patch: text only.
+- **SemVer of the contract**, independent of the connectors. Major: a field removed or renamed, a meaning changed, a default loosened. Minor: an optional field, a slug, a detector or a pack added. Patch: text only. A consumer validates an event with the schema of the version in its `tenavu.contract.version`: an older schema rejects a field added in a later minor.
 - Every event carries `tenavu.contract.version` (major.minor). Each connector embeds a copy of the schema of the version it implements and tests its own events against it; there is no runtime dependency.
 - Schemas are published at a stable URL per tag of this repository.
