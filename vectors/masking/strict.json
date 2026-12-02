@@ -188,6 +188,41 @@
           "note": "card ************1111"
         }
       }
+    },
+    {
+      "id": "strict-rule-beats-strict",
+      "description": "A name rule handles its field before strict mode: last4 is shown, not [REDACTED].",
+      "input": {
+        "content": {
+          "ref": "4111111111111111",
+          "orderId": "A-1",
+          "other": "x"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.ref",
+          "content.other"
+        ],
+        "content": {
+          "ref": "************1111",
+          "orderId": "A-1",
+          "other": "[REDACTED]"
+        }
+      },
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "orderId"
+        ],
+        "fields": [
+          {
+            "name": "ref",
+            "class": "pci"
+          }
+        ]
+      }
     }
   ]
 }

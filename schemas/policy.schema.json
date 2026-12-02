@@ -176,7 +176,7 @@
       }
     },
     "allow": {
-      "description": "Field names or paths that pass. In strict mode, the only ones that pass. In default mode, exempt from name rules and non-floor detectors. Never exempt from the floor.",
+      "description": "Field names or paths that pass. In strict mode, the only ones that pass. In default mode, exempt from name rules, path rules and non-floor detectors. Never exempt from the floor.",
       "type": "array",
       "items": {
         "type": "string",

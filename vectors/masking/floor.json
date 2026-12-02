@@ -514,6 +514,83 @@
           "hdr": "Authorization: [REDACTED]"
         }
       }
+    },
+    {
+      "id": "floor-pan-as-key",
+      "description": "A PAN used as a key is changed and the path is recorded as the parent's.",
+      "input": {
+        "content": {
+          "cards": {
+            "4111111111111111": {
+              "status": "blocked"
+            }
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.cards"
+        ],
+        "content": {
+          "cards": {
+            "************1111": {
+              "status": "blocked"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-name-folding-ascii",
+      "description": "Names fold only A-Z: PIN is the floor name, a long s is not a letter that folds.",
+      "input": {
+        "content": {
+          "PIN": "1",
+          "ſecret": "x"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.PIN"
+        ],
+        "content": {
+          "ſecret": "x"
+        }
+      }
+    },
+    {
+      "id": "floor-pgp-private-key-block",
+      "description": "A PGP private key block is replaced as a whole.",
+      "input": {
+        "content": {
+          "blob": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBF\n-----END PGP PRIVATE KEY BLOCK-----"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.blob"
+        ],
+        "content": {
+          "blob": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-hull-of-candidates",
+      "description": "The span runs from the earliest start to the latest end of the passing candidates.",
+      "input": {
+        "content": {
+          "msg": "1 4111 1111 1111 1111 1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "**************1111"
+        }
+      }
     }
   ]
 }

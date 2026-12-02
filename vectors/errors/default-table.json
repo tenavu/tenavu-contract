@@ -424,6 +424,18 @@
         "status": 451,
         "slug": "client-error"
       }
+    },
+    {
+      "id": "called-type-without-status",
+      "description": "A type of a called system with no response status does not take a response status from its name: ANY applies.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:NOT_FOUND"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
     }
   ]
 }

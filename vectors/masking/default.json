@@ -691,6 +691,23 @@
           "tel": "[REDACTED]"
         }
       }
+    },
+    {
+      "id": "default-email-non-ascii",
+      "description": "An address with non-ASCII letters is masked whole.",
+      "input": {
+        "content": {
+          "msg": "mail josé.garcía@example.com now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED] now"
+        }
+      }
     }
   ]
 }
