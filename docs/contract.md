@@ -66,7 +66,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 `hash` only applies with `tenavu.policy.hash_key` in the environment; without it the connector falls back to `redact` and warns once. A hash is pseudonymisation: under the UK GDPR it is still personal data.
 
-**Floor.** No layer goes below it. The floor is a best-effort control over the formats and fields this section names, not a guarantee: a `NEVER` below means "for those formats and fields", and [what the floor does not cover](#what-the-floor-does-not-cover) is listed.
+**Floor.** No layer goes below it. The floor is a best-effort control over the formats and fields this section names, not a guarantee: a `NEVER` below means "for those formats and fields", and what the floor does not cover is listed at the end of the detectors.
 
 
 - A field with a floor name is removed. Floor names: `password`, `passwd`, `pwd`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `authorization`, `proxy_authorization`, `cookie`, `set_cookie`, `api_key`, `x_api_key`, `private_key`, `cvv`, `cvc`, `pin`, `track_data`. Floor detectors (patterns below) replace their match.
@@ -75,15 +75,15 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 - `error.description` is masked before it becomes `exception.message`.
 - `tenavu.masked_fields` NEVER carries values.
 
-**Names** are compared normalised: case, `_`, `-` and `.` are ignored (`client_secret`, `clientSecret` and `Client-Secret` are the same name). A name rule replaces the whole value; a detector replaces only the part that matched, including inside `body`.
+**Names** are compared normalised: case, `_`, `-` and `.` are ignored (`client_secret`, `clientSecret` and `Client-Secret` are the same name). A name rule replaces the whole value; a detector replaces only the part that matched (or the merged span, when matches overlap), including inside `body`.
 
 **Neutral detectors**, on in `default` mode and switchable by policy: `email`, `iban`, `phone_e164` and `ip_address` (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Detectors.** The core has exactly these detectors. Patterns are Java regular expressions written with ASCII classes and look-arounds only (no `\b`, `\w` or `\d`, whose meaning changes with the JDK; `[\s\S]` is used only to mean any character; `\u00A0` is the one non-ASCII character, written as an escape), matched anywhere in a string value. Every repetition in a pattern, a pack's included, is bounded or over a single character class, so that no input makes the matcher recurse deeply; a value whose masking fails for any reason becomes `"[REDACTED]"`. In the table below, a `|` inside a pattern is written `\|` only because Markdown needs it; the pattern itself has a plain `|`. A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default, and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text. Every JSON number is tested as its plain decimal string (no exponent), so a PAN held as a number is found (and a masked number becomes a string).
+**Detectors.** The core has exactly these detectors. Patterns are Java regular expressions written with ASCII classes and look-arounds only (no `\b`, `\w` or `\d`, whose meaning changes with the JDK; `[\s\S]` is used only to mean any character; `\u00A0` is the one non-ASCII character, written as an escape), matched anywhere in a string value. Every repetition in a pattern, a pack's included, is bounded or over a single character class, so that no input makes the matcher recurse deeply; a value whose masking fails for any reason becomes `"[REDACTED]"`. In the table below, a `|` inside a pattern is written `\|` only because Markdown needs it; the pattern itself has a plain `|`. A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default, and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text (a span that mixes kinds is `[REDACTED]`, see Order). Every JSON number is tested as its plain decimal string (no exponent), so a PAN held as a number is found (and a masked number becomes a string).
 
 | Detector | Class | Floor | Pattern | Check |
 |---|---|---|---|---|
-| `jwt` | secret | yes | `eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*){2,4}` | |
+| `jwt` | secret | yes | `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*){2,4}` | |
 | `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer(?:[ \t\u00A0:+]\|%20){1,8}[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
 | `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic(?:[ \t\u00A0:+]\|%20){1,8}[A-Za-z0-9+/=]{4,}` | the match includes the word |
 | `pem_private_key` | secret | yes | `-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----\|[\s\S]*)` | a block with no END line is replaced up to the end of the string |
@@ -97,24 +97,26 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Order.** For one string value, matches are found on the original text, not one detector after another, so that one match cannot swallow the anchor of the next:
 
-1. Spans are found for the secret detectors (`jwt`, `bearer`, `basic`, `pem_private_key`), for `pan`, and for `iban` and `phone_e164` (the last two only outside `allow` and when on). Overlapping spans merge. A merged span that holds a secret, an IBAN or a phone match becomes one `[REDACTED]`; a span that holds only a PAN gets the `pci` action (`last4` writes one `*` for every digit but the last four of the span's digits). (An IBAN or a phone number can pass Luhn by chance: the merge keeps it from being shown as a PAN.)
-2. If a name or path rule applies to the field, it handles the whole value instead, working on the text after only the secret spans of step 1 were replaced (so a `hash` is of the real value); a rule beats `strict` mode, and a rule on an object or array replaces the whole subtree with one `[REDACTED]`.
-3. Otherwise `email` and `ip_address` run, one after the other in that order, on the text step 1 left (the neutral ones only outside `allow`), then the detectors of the packs in the order of `packs`; and then, in `strict` mode, the value becomes `[REDACTED]` unless allowed.
+1. Spans are found for the secret detectors (`jwt`, `bearer`, `basic`, `pem_private_key`), for `pan`, and, outside `allow` and when on, for `iban`, `phone_e164`, `email` and `ip_address`. Spans that share at least one character merge; spans that only touch stay apart. A merged span that holds a secret, or that mixes kinds in any other way (an IBAN with a PAN, a phone with an e-mail), becomes one `[REDACTED]`. A span that holds only a PAN gets the `pci` action (`last4` writes one `*` for every digit but the last four of the span's digits); a span of only `iban`, `phone_e164`, `email` or `ip_address` matches gets the `personal` action (`hash` hashes the span's text). (An IBAN or a phone number can pass Luhn by chance: the merge keeps it from being shown as a PAN.)
+2. If a name or path rule applies to the field, it handles the whole value instead, working on the text after the merged spans of step 1 that hold a secret were replaced (so a `hash` is of the real value); a rule beats `strict` mode, and a rule on an object or array replaces the whole subtree with one `[REDACTED]`.
+3. Otherwise the detectors of the packs run in the order of `packs`, on the text step 1 left; and then, in `strict` mode, the value becomes `[REDACTED]` unless allowed.
 
-### What the floor does not cover
+**What the floor does not cover.**
 
 The floor matches the formats of the table and the names in its list, and nothing else. It does not cover:
 
 - a secret held as text instead of as a key: `client_secret=…` or `<password>…</password>` in a string payload, a JSON document inside a string, a header held in an attribute with a dotted name;
-- a token in an encoded form the patterns do not name (`%2F`-style escapes inside the token, a detached JWS), a Basic or Bearer credential under the length minimum;
+- a token in an encoded form the patterns do not name (`%2F`-style escapes inside the token), a Basic or Bearer credential under the length minimum;
 - a PAN with digits glued to it (`4111111111111111123`, a PAN followed by its expiry date with no separator), split by two spaces, dots, tabs, newlines, a no-break space (U+00A0, U+202F) or any separator but a single space or hyphen, or written with non-ASCII digits;
 - a key of an object: apart from the floor detectors, a key is data, passes in every mode (`strict` too) and its text can reach `tenavu.masked_fields`; do not use personal data as keys;
-- a number the connector cannot read exactly; a number that is not a PAN but passes Luhn is masked (about one 13-digit timestamp in ten), as is any ordinary text a pattern matches (`Basic membership`);
+- a number that is not a PAN but passes Luhn is masked (about one 13-digit timestamp in ten), as is any ordinary text a pattern matches (`Basic membership`);
 - the attributes the contract does not name as masked.
 
 `strict` mode adds the allow-list for values; it does not fix any item above. Where one matters, keep the data out of the event.
 
-A number is read from its exact source digits, never through binary floating point, trailing zeros kept; a number that cannot be read exactly (more than 15 significant digits held as a floating-point value) becomes `"[REDACTED]"`.
+A number is read from its exact source digits, never through binary floating point, trailing zeros kept; a number that cannot be read exactly (more than 15 significant digits held as a floating-point value) becomes `"[REDACTED]"` and its path goes into `tenavu.masked_fields`.
+
+Masking is applied once to a value and is not idempotent: a connector must not feed its output through it again.
 
 **When masking fails.** If masking fails on a value, a key or the whole event, what failed becomes `"[REDACTED]"` (the whole `content` and `payload` when it cannot say which part). A policy or pack that cannot be loaded stops the deployment. The log line about a failure carries the path and the error class, never the value or a message that holds it.
 

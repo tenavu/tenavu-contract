@@ -676,6 +676,40 @@
           "hdr": "[REDACTED]"
         }
       }
+    },
+    {
+      "id": "floor-touching-spans-stay-apart",
+      "description": "An IBAN and a phone number that only touch do not merge: each is replaced on its own.",
+      "input": {
+        "content": {
+          "msg": "GB82WEST12345698765432+447700900123"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "[REDACTED][REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-jwt-after-space",
+      "description": "A token after a space is matched whole.",
+      "input": {
+        "content": {
+          "msg": "x eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln y"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "x [REDACTED] y"
+        }
+      }
     }
   ]
 }

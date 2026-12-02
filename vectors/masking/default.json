@@ -643,7 +643,7 @@
     },
     {
       "id": "default-order-email-before-ip",
-      "description": "Neutral detectors run in table order: the whole text is one e-mail, with no address left hidden inside it.",
+      "description": "The e-mail span and the address inside it overlap and merge: one [REDACTED], with no address left hidden.",
       "input": {
         "content": {
           "msg": "mail user@203.0.113.7 sent"
@@ -659,7 +659,7 @@
       }
     },
     {
-      "id": "default-iban-before-pan",
+      "id": "default-iban-not-shown-as-pan",
       "description": "An IBAN whose digits pass Luhn is redacted as an IBAN, not shown as a PAN.",
       "input": {
         "content": {
@@ -676,7 +676,7 @@
       }
     },
     {
-      "id": "default-phone-before-pan",
+      "id": "default-phone-not-shown-as-pan",
       "description": "A phone number whose digits pass Luhn is redacted as a phone number.",
       "input": {
         "content": {
@@ -706,6 +706,23 @@
         ],
         "content": {
           "msg": "mail [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-basic-inside-email",
+      "description": "A Basic match that eats part of an e-mail address merges with it: one [REDACTED].",
+      "input": {
+        "content": {
+          "msg": "mail john.basic+news@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED]"
         }
       }
     }

@@ -4,7 +4,7 @@ Language-neutral JSON cases that every tenavu connector runs in its own tests. A
 
 | File | What it checks |
 |---|---|
-| [`masking/floor.json`](masking/floor.json) | The floor: secret names, JWT, Bearer, PEM, PAN with Luhn, `cvv`; `allow` never exempts it |
+| [`masking/floor.json`](masking/floor.json) | The floor: secret names, JWT, Bearer, Basic, PEM, PAN with Luhn, `cvv`, overlapping matches that merge; `allow` never exempts it |
 | [`masking/default.json`](masking/default.json) | Default mode: neutral detectors, fields by name and by path, actions, hash with and without a key, `allow`, payload, `masked_fields` |
 | [`masking/strict.json`](masking/strict.json) | Strict mode, the floor first, the environment overriding the mode |
 | [`masking/layers.json`](masking/layers.json) | Company policy by `extends` and the application overriding it |
