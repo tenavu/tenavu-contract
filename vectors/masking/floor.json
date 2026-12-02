@@ -465,8 +465,8 @@
       }
     },
     {
-      "id": "floor-order-jwt-before-basic",
-      "description": "Detectors run in table order: the jwt detector takes the token first, so Basic is left with a replaced token.",
+      "id": "floor-overlap-basic-and-jwt",
+      "description": "Basic and the token it carries overlap: the spans merge into one [REDACTED].",
       "input": {
         "content": {
           "hdr": "Basic eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln"
@@ -477,7 +477,7 @@
           "content.hdr"
         ],
         "content": {
-          "hdr": "Basic [REDACTED]"
+          "hdr": "[REDACTED]"
         }
       }
     },
@@ -589,6 +589,91 @@
         ],
         "content": {
           "msg": "**************1111"
+        }
+      }
+    },
+    {
+      "id": "floor-bearer-swallows-pan-anchor",
+      "description": "A Bearer match that reaches into a PAN merges with it: one [REDACTED], no digits left.",
+      "input": {
+        "content": {
+          "msg": "Bearer abcdefgh-4539 1488 0343 6467"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-bearer-percent-20",
+      "description": "A URL-encoded space after Bearer is a separator.",
+      "input": {
+        "content": {
+          "url": "/ws?auth=Bearer%20eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.url"
+        ],
+        "content": {
+          "url": "/ws?auth=[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-bearer-colon",
+      "description": "A colon after Bearer is a separator.",
+      "input": {
+        "content": {
+          "hdr": "x Bearer: abcdefgh12 y"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.hdr"
+        ],
+        "content": {
+          "hdr": "x [REDACTED] y"
+        }
+      }
+    },
+    {
+      "id": "floor-jwe-empty-segment",
+      "description": "A compact JWE with an empty second segment is a token.",
+      "input": {
+        "content": {
+          "t": "v eyJhbGciOiJkaXIifQ..aXZpdmVjdG9y.Y2lwaGVy.dGFn ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.t"
+        ],
+        "content": {
+          "t": "v [REDACTED] ok"
+        }
+      }
+    },
+    {
+      "id": "floor-basic-short",
+      "description": "A short Basic credential is replaced.",
+      "input": {
+        "content": {
+          "hdr": "Basic dTpw"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.hdr"
+        ],
+        "content": {
+          "hdr": "[REDACTED]"
         }
       }
     }

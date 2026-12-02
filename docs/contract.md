@@ -66,7 +66,8 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 `hash` only applies with `tenavu.policy.hash_key` in the environment; without it the connector falls back to `redact` and warns once. A hash is pseudonymisation: under the UK GDPR it is still personal data.
 
-**Floor.** No layer goes below it:
+**Floor.** No layer goes below it. The floor is a best-effort control over the formats and fields this section names, not a guarantee: a `NEVER` below means "for those formats and fields", and [what the floor does not cover](#what-the-floor-does-not-cover) is listed.
+
 
 - A field with a floor name is removed. Floor names: `password`, `passwd`, `pwd`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `authorization`, `proxy_authorization`, `cookie`, `set_cookie`, `api_key`, `x_api_key`, `private_key`, `cvv`, `cvc`, `pin`, `track_data`. Floor detectors (patterns below) replace their match.
 - A PAN (13 to 19 digits passing Luhn, found by the `pan` procedure below, in a string or as a JSON number) NEVER appears in full: at most `last4`.
@@ -82,9 +83,9 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 | Detector | Class | Floor | Pattern | Check |
 |---|---|---|---|---|
-| `jwt` | secret | yes | `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` | |
-| `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer[ \t\u00A0]+[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
-| `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic[ \t\u00A0]+[A-Za-z0-9+/=]{8,}` | the match includes the word |
+| `jwt` | secret | yes | `eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*){2,4}` | |
+| `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer(?:[ \t\u00A0:+]\|%20){1,8}[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
+| `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic(?:[ \t\u00A0:+]\|%20){1,8}[A-Za-z0-9+/=]{4,}` | the match includes the word |
 | `pem_private_key` | secret | yes | `-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----\|[\s\S]*)` | a block with no END line is replaced up to the end of the string |
 | `iban` | personal | no | `(?<![A-Za-z0-9_])[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}(?![A-Za-z0-9_])` | mod 97 |
 | `phone_e164` | personal | no | `\+[1-9][0-9]{7,14}(?![0-9])` | the leading `+` is required |
@@ -92,13 +93,30 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `email` | personal | no | `(?<![A-Za-z0-9._%+\u0080-\uFFFF-])[A-Za-z0-9._%+\u0080-\uFFFF-]{1,254}@[A-Za-z0-9\u0080-\uFFFF-]{1,63}(?:\.[A-Za-z0-9\u0080-\uFFFF-]{1,63}){1,126}` | |
 | `ip_address` | personal | no | IPv4 `(?<![0-9.])(?:(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\.){3}(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})(?![0-9])`, or full-form IPv6 `(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}(?![0-9A-Fa-f:])` | compressed IPv6 is not detected in 1.0 |
 
-**Order inside the table.** `iban` and `phone_e164` run before `pan` because the digits of an IBAN or of a phone number can pass Luhn by chance and would otherwise be taken as a PAN (leaving the country code and the check digits visible).
-
 **The `pan` procedure.** A digit is `0` to `9` and nothing else (full-width digits are not digits here). Take a *run*: a maximal sequence of digits where a single space or hyphen may stand between two digits, starting at a digit that is not preceded by a digit. The candidates of a run are the pieces that start at a group of digits (a digit not preceded by a digit), end at a digit not followed by a digit, and hold 13 to 19 digits. If at least one candidate passes Luhn, replace the span from the earliest start to the latest end of the passing candidates: one `*` for every digit but the last four, separators dropped. A run with no passing candidate is left alone. (A pattern alone would take `4111111111111111 123` as one failing 19-digit run and leak the PAN; the candidates fall back to the 16 digits. And in `2000 5555 5555 5555 4444` a candidate that passes by chance, `2000 5555 5555 5555`, must not stop the scan short of the real PAN: the span covers both, which hides `2000` too, and the floor prefers hiding to reading.)
 
-**Order.** For one string value: the secret detectors of the floor (`jwt`, `bearer`, `basic`, `pem_private_key`) run first. Then a name or path rule, if one applies, handles the whole value, working on that text (so a `hash` is of the real value, not of a replacement): a rule beats `strict` mode, and a rule on an object or array replaces the whole subtree with one `[REDACTED]`. A value no rule handles goes through the other detectors in table order (`iban`, `phone_e164`, `pan`, `email`, `ip_address`; the neutral ones only outside `allow`), and then, in `strict` mode, becomes `[REDACTED]` unless allowed. Detectors run in the order of the table, then the detectors of the packs in the order of `packs`; each runs on the text the previous one left. So `Basic <jwt>` loses its token to `jwt` first, and `user@203.0.113.7` is one e-mail, not an address with a hidden IP.
+**Order.** For one string value, matches are found on the original text, not one detector after another, so that one match cannot swallow the anchor of the next:
 
-**The floor is pattern-based.** It catches the formats above, not every disguise: a PAN split by two spaces, by dots or by a no-break space (U+00A0, U+202F), a bearer token with characters outside the class. Where that matters, use `strict` mode. `Bearer` and `Basic` are case-insensitive, so ordinary prose such as `Basic membership` is replaced too: the floor prefers hiding to reading.
+1. Spans are found for the secret detectors (`jwt`, `bearer`, `basic`, `pem_private_key`), for `pan`, and for `iban` and `phone_e164` (the last two only outside `allow` and when on). Overlapping spans merge. A merged span that holds a secret, an IBAN or a phone match becomes one `[REDACTED]`; a span that holds only a PAN gets the `pci` action (`last4` writes one `*` for every digit but the last four of the span's digits). (An IBAN or a phone number can pass Luhn by chance: the merge keeps it from being shown as a PAN.)
+2. If a name or path rule applies to the field, it handles the whole value instead, working on the text after only the secret spans of step 1 were replaced (so a `hash` is of the real value); a rule beats `strict` mode, and a rule on an object or array replaces the whole subtree with one `[REDACTED]`.
+3. Otherwise `email` and `ip_address` run, one after the other in that order, on the text step 1 left (the neutral ones only outside `allow`), then the detectors of the packs in the order of `packs`; and then, in `strict` mode, the value becomes `[REDACTED]` unless allowed.
+
+### What the floor does not cover
+
+The floor matches the formats of the table and the names in its list, and nothing else. It does not cover:
+
+- a secret held as text instead of as a key: `client_secret=…` or `<password>…</password>` in a string payload, a JSON document inside a string, a header held in an attribute with a dotted name;
+- a token in an encoded form the patterns do not name (`%2F`-style escapes inside the token, a detached JWS), a Basic or Bearer credential under the length minimum;
+- a PAN with digits glued to it (`4111111111111111123`, a PAN followed by its expiry date with no separator), split by two spaces, dots, tabs, newlines, a no-break space (U+00A0, U+202F) or any separator but a single space or hyphen, or written with non-ASCII digits;
+- a key of an object: apart from the floor detectors, a key is data, passes in every mode (`strict` too) and its text can reach `tenavu.masked_fields`; do not use personal data as keys;
+- a number the connector cannot read exactly; a number that is not a PAN but passes Luhn is masked (about one 13-digit timestamp in ten), as is any ordinary text a pattern matches (`Basic membership`);
+- the attributes the contract does not name as masked.
+
+`strict` mode adds the allow-list for values; it does not fix any item above. Where one matters, keep the data out of the event.
+
+A number is read from its exact source digits, never through binary floating point, trailing zeros kept; a number that cannot be read exactly (more than 15 significant digits held as a floating-point value) becomes `"[REDACTED]"`.
+
+**When masking fails.** If masking fails on a value, a key or the whole event, what failed becomes `"[REDACTED]"` (the whole `content` and `payload` when it cannot say which part). A policy or pack that cannot be loaded stops the deployment. The log line about a failure carries the path and the error class, never the value or a message that holds it.
 
 **`last4` on a field** works on the value's string form: every character but the last four becomes `*`, so a value of four characters or fewer becomes all asterisks.
 
