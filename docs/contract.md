@@ -130,6 +130,8 @@ The [conformance vectors](../vectors) pin all of this.
 
 **Floor detectors on keys.** A key is a string too: the floor detectors run on it, and a key they change is written changed, with its path recorded as the parent's, as for a key outside the allowed characters; everything below such a key is recorded as that parent too. So a map keyed by card number does not leak the PAN.
 
+**Values outside `content` and `payload`.** On `body`, `exception.message`, `user.id` and the top-level attributes the application supplies, the floor and the detectors in effect (neutral and pack) apply, and `strict` mode never does; `user.id` is `[REDACTED]`, except where section 4 lets the audit policy release it.
+
 **Names.** Normalising a name means removing `_`, `-` and `.` and folding the letters `A`-`Z` to `a`-`z`, and only those, whatever the locale of the JVM. A name is matched whole: `newPassword`, `db_password` or `authToken` are not floor names and pass in `default` mode. Use `fields` or `strict` mode for them.
 
 **Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules, path rules and non-floor detectors (neutral and country pack); the floor always applies.
@@ -163,7 +165,7 @@ fields:
 allow: [orderId, status, amount]
 ```
 
-**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here; a company pack lives at `tenavu/packs/<name>.yaml`.
+**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here; a company pack lives at `tenavu/packs/<name>.yaml`. A pack that ships with a connector cannot be replaced: a file at `tenavu/packs/<name>.yaml` on the classpath with the name of a shipped pack is a pack that cannot be loaded, and the error names the file's location; a company adds its rules in a pack with another name, listed together with the shipped one.
 
 ```yaml
 tenavu_pack: 1
