@@ -68,7 +68,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Floor.** No layer goes below it:
 
-- `secret` is removed. Floor names: `password`, `passwd`, `pwd`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `authorization`, `proxy_authorization`, `cookie`, `set_cookie`, `api_key`, `x_api_key`, `private_key`, `cvv`, `cvc`, `pin`, `track_data`. Floor detectors: JWT, `Bearer …`, `Basic …`, PEM private key.
+- A field with a floor name is removed. Floor names: `password`, `passwd`, `pwd`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `authorization`, `proxy_authorization`, `cookie`, `set_cookie`, `api_key`, `x_api_key`, `private_key`, `cvv`, `cvc`, `pin`, `track_data`. Floor detectors (patterns below) replace their match.
 - A PAN (13 to 19 digits passing Luhn) NEVER appears in full: at most `last4`.
 - `tenavu.payload` and `exception.stacktrace` NEVER at INFO or above.
 - `error.description` is masked before it becomes `exception.message`.
@@ -76,9 +76,35 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Names** are compared normalised: case, `_`, `-` and `.` are ignored (`client_secret`, `clientSecret` and `Client-Secret` are the same name). A name rule replaces the whole value; a detector replaces only the part that matched, including inside `body`.
 
-**Neutral detectors**, on in `default` mode and switchable by policy: e-mail, IBAN (mod 97), E.164 phone number, IP address (UK GDPR treats an IP as personal data); all class `personal`.
+**Neutral detectors**, on in `default` mode and switchable by policy: `email`, `iban`, `phone_e164` and `ip_address` (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Modes:** `default` (names, classes and detectors) and `strict` (only what is in `allow` passes; the rest becomes `[REDACTED]`). In `strict` the floor still applies first: a secret is removed, not redacted. A detector of class `secret` replaces its match with `[REDACTED]`, a `pci` detector with asterisks and the last four digits, and a `personal` detector follows the class action. The [conformance vectors](../vectors) pin these details. In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
+**Detector patterns.** The core has exactly these detectors (Java regular expressions, matched anywhere in a string value). A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text.
+
+| Detector | Class | Pattern | Check |
+|---|---|---|---|
+| `jwt` | secret | `\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` | |
+| `bearer` | secret | `(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+` | the match includes the word |
+| `basic` | secret | `(?i)\bBasic\s+[A-Za-z0-9+/=]{8,}` | the match includes the word |
+| `pem_private_key` | secret | `-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----` | |
+| `pan` | pci | `\b[0-9](?:[ -]?[0-9]){12,18}\b` | Luhn on the digits; 13 to 19 digits, one space or hyphen allowed between digits |
+| `email` | personal | `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+` | |
+| `iban` | personal | `\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b` | mod 97 |
+| `phone_e164` | personal | `\+[1-9][0-9]{7,14}\b` | the leading `+` is required |
+| `ip_address` | personal | IPv4 `\b(?:(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\.){3}(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\b`, or full-form IPv6 `\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b` | compressed IPv6 is not detected in 1.0 |
+
+**`last4` on a field** works on the value's string form: every character but the last four becomes `*`, so a value of four characters or fewer becomes all asterisks.
+
+A key is recorded in `tenavu.masked_fields` as it is written in the input, not normalised.
+
+The [conformance vectors](../vectors) pin all of this.
+
+**Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
+
+**`allow` entries** are a field name (normalised, at any depth) or a path, as in `fields`. Allowing an object or an array allows its whole subtree, except for the floor.
+
+**Strict mode.** Only what is in `allow` passes. A scalar (string, number, boolean or null) that is not allowed becomes the string `"[REDACTED]"`; an object or an array that is not allowed is walked leaf by leaf, so its structure stays. The floor applies first and inside allowed values: a secret is removed, not redacted, and a PAN in an allowed field is reduced to its last four digits.
+
+**A name rule on an object or an array** replaces the whole value with one `[REDACTED]` (or removes it); it does not walk inside.
 
 **Layers**, in this order; a later layer overrides an earlier one and none goes below the floor:
 

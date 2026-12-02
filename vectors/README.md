@@ -14,15 +14,20 @@ Language-neutral JSON cases that every tenavu connector runs in its own tests. A
 
 ## Reading a case
 
-**Masking.** `input` has `content` and/or `payload`; the optional `policy`, `policies` (company policies by name), `packs` and `environment` set up the layers. `expected` has the masked `content` and/or `payload` and the `masked_fields` paths; the order of the paths is not significant. Where the value of a masked field is a string, `[REDACTED]` is literally that text. `hash` is `hmac:` plus the lowercase hex of the first 16 bytes of HMAC-SHA256, the key and the value taken as UTF-8.
+**Masking.** `input` has `content` and/or `payload`; the optional `policy`, `policies` (company policies by name, for `extends`), `packs` (the packs a policy turns on) and `environment` set up the layers. `expected` has the masked `content` and/or `payload` and the `masked_fields` paths; the order of the paths is not significant, and a key is recorded as written in the input. `[REDACTED]` is literally that text. `hash` is `hmac:` plus the lowercase hex of the first 16 bytes of HMAC-SHA256, the key and the value taken as UTF-8.
 
-**Errors.** `scenario` is `own` (the request that arrived failed) or `called` (a system the application called failed). Rows match on `response_status` when there is one, otherwise on `error_type`; a case with no `error_type` is decided by the status alone. `expected.status` and `expected.slug` are always checked; `type`, `retry_after` and `body_from_below` only when present. `config` sets `type_base` (default `urn:tenavu:problem:`), `trusted_type_bases` and `application_table`.
+The vectors test masking only. Whether `tenavu.payload` appears at all (the severity and `tenavu.payload.enabled`), truncation and where the event is written are the connector's own tests, against `schemas/log-event.schema.json`. Masking of `body`, `exception.message`, `user.id` and top-level attributes has no vector yet.
 
-## Rules the vectors rely on
+**Errors.** `scenario` is documentation only: an implementation decides from the input alone, and a `response_status` makes it an error from a called system. Rows match on `response_status` when there is one, otherwise on `error_type`; a case with no `error_type` is decided by the status alone. `expected.status` and `expected.slug` are always checked, where `slug` is the slug of the table row that decided the status; `type`, `retry_after` and `body_from_below` only when present. When `body_from_below` is true the `type` comes from the lower problem and is not base + slug. `config` sets `type_base` (default `urn:tenavu:problem:`), `trusted_type_bases` and `application_table`.
 
-The contract text leaves these to the vectors; if a connector reads them differently, the vector wins until the contract changes:
+## The rules live in the contract
 
-- A detector of class `secret` replaces its match with `[REDACTED]`; a field is removed only by a name rule or a `fields` entry.
-- A `pci` detector replaces its match with twelve asterisks and the last four digits (`************1111`) for a sixteen-digit PAN: one asterisk per digit but the last four.
-- Detectors never look inside a field that `allow` exempts, except the floor's.
-- In strict mode the floor applies first: a secret is removed, not redacted.
+Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md), in the data policy section (the detector patterns, `last4`, strict mode, `allow`) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
+
+## Checking the vectors
+
+```bash
+uv run --with jsonschema --with pyyaml python scripts/check.py
+```
+
+It validates the schemas, the examples in the documentation, every vector file against `vectors.schema.json`, every embedded policy against `schemas/policy.schema.json`, and checks that case ids are unique. It does not run a connector: that is each connector's job.

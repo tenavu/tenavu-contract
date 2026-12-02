@@ -29,26 +29,22 @@
     },
     {
       "id": "override-wildcard-beats-default-exact",
-      "description": "Lookup order: the application table (exact, then wildcard) comes before the default table, so an application wildcard beats a default exact row.",
-      "scenario": "called",
+      "description": "Lookup order: the application table comes before the default table, so an application wildcard beats a default exact row.",
+      "scenario": "own",
       "config": {
         "application_table": {
-          "ORDERS:NOT_FOUND": {
-            "status": 404,
-            "slug": "order-not-found"
-          },
-          "*:TIMEOUT": {
-            "status": 503,
-            "slug": "slow-backend"
+          "*:EXPRESSION": {
+            "status": 422,
+            "slug": "bad-expression"
           }
         }
       },
       "input": {
-        "error_type": "HTTP:TIMEOUT"
+        "error_type": "MULE:EXPRESSION"
       },
       "expected": {
-        "status": 503,
-        "slug": "slow-backend"
+        "status": 422,
+        "slug": "bad-expression"
       }
     },
     {
@@ -93,7 +89,7 @@
         "response_status": 401,
         "response_problem": {
           "type": "https://api.acme.com/problems/unauthorized",
-          "title": "Order not found",
+          "title": "Unauthorized",
           "detail": "Order A-1 does not exist",
           "errors": []
         }
@@ -186,7 +182,7 @@
     {
       "id": "default-type-base",
       "description": "Without a configured type_base the type base is urn:tenavu:problem:.",
-      "scenario": "own",
+      "scenario": "called",
       "config": {},
       "input": {
         "error_type": "HTTP:TIMEOUT"
@@ -195,6 +191,30 @@
         "status": 504,
         "slug": "upstream-timeout",
         "type": "urn:tenavu:problem:upstream-timeout"
+      }
+    },
+    {
+      "id": "override-app-exact-beats-app-wildcard",
+      "description": "Within the application table an exact row comes before a wildcard row.",
+      "scenario": "called",
+      "config": {
+        "application_table": {
+          "HTTP:TIMEOUT": {
+            "status": 502,
+            "slug": "timeout-exact"
+          },
+          "*:TIMEOUT": {
+            "status": 503,
+            "slug": "slow-backend"
+          }
+        }
+      },
+      "input": {
+        "error_type": "HTTP:TIMEOUT"
+      },
+      "expected": {
+        "status": 502,
+        "slug": "timeout-exact"
       }
     }
   ]

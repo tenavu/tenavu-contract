@@ -154,6 +154,230 @@
           "amount": 10
         }
       }
+    },
+    {
+      "id": "floor-names-complete",
+      "description": "Every floor name is removed, including a name written with a dot.",
+      "input": {
+        "content": {
+          "passwd": "v",
+          "pwd": "v",
+          "secret": "v",
+          "token": "v",
+          "access_token": "v",
+          "refresh_token": "v",
+          "id_token": "v",
+          "proxy_authorization": "v",
+          "cookie": "v",
+          "set_cookie": "v",
+          "api_key": "v",
+          "x_api_key": "v",
+          "private_key": "v",
+          "cvc": "v",
+          "pin": "v",
+          "track_data": "v",
+          "client.secret": "v",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.passwd",
+          "content.pwd",
+          "content.secret",
+          "content.token",
+          "content.access_token",
+          "content.refresh_token",
+          "content.id_token",
+          "content.proxy_authorization",
+          "content.cookie",
+          "content.set_cookie",
+          "content.api_key",
+          "content.x_api_key",
+          "content.private_key",
+          "content.cvc",
+          "content.pin",
+          "content.track_data",
+          "content.client.secret"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "floor-detector-basic",
+      "description": "A Basic credential inside free text is replaced, the word included.",
+      "input": {
+        "content": {
+          "hdr": "sent Basic dXNlcjpwYXNzd29yZA== ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.hdr"
+        ],
+        "content": {
+          "hdr": "sent [REDACTED] ok"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-spaces",
+      "description": "A PAN written with spaces between its groups is a PAN: the separators are dropped.",
+      "input": {
+        "content": {
+          "msg": "card 4111 1111 1111 1111 declined"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ************1111 declined"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-hyphens",
+      "description": "A PAN written with hyphens is a PAN.",
+      "input": {
+        "content": {
+          "msg": "card 4111-1111-1111-1111 declined"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ************1111 declined"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-13-digits",
+      "description": "A 13-digit PAN gets nine asterisks and the last four.",
+      "input": {
+        "content": {
+          "msg": "old card 4222222222222 ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "old card *********2222 ok"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-19-digits",
+      "description": "A 19-digit PAN gets fifteen asterisks and the last four.",
+      "input": {
+        "content": {
+          "msg": "card 6759649826438453003 ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ***************3003 ok"
+        }
+      }
+    },
+    {
+      "id": "floor-cannot-be-lowered",
+      "description": "A policy that gives a floor name another class or action changes nothing: the field is still removed.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "password",
+            "class": "personal",
+            "action": "redact"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "password": "p",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.password"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "floor-company-cannot-be-lowered",
+      "description": "The same holds for a company policy loaded by extends.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-baseline"
+        ]
+      },
+      "policies": {
+        "acme-baseline": {
+          "tenavu_policy": 1,
+          "fields": [
+            {
+              "name": "cvv",
+              "class": "pci",
+              "action": "redact"
+            }
+          ]
+        }
+      },
+      "input": {
+        "content": {
+          "cvv": "123",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.cvv"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "floor-pci-class-redact-limits-detector",
+      "description": "With the class action redact, a PAN in text becomes [REDACTED]; last4 is the most a PAN may reveal, never more.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "pci": {
+            "action": "redact"
+          }
+        }
+      },
+      "input": {
+        "content": {
+          "msg": "card 4111111111111111 x"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card [REDACTED] x"
+        }
+      }
     }
   ]
 }

@@ -399,6 +399,18 @@
         "status": 503,
         "slug": "upstream-unavailable"
       }
+    },
+    {
+      "id": "called-parsing-falls-to-any",
+      "description": "A type with no row and no response falls to ANY.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:PARSING"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
     }
   ]
 }

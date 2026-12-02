@@ -355,6 +355,291 @@
           ]
         }
       }
+    },
+    {
+      "id": "default-pci-remove",
+      "description": "A pci field can choose remove.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "pan",
+            "class": "pci",
+            "action": "remove"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "pan": "4111111111111111",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.pan"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-pci-redact-by-field",
+      "description": "A pci field can choose redact.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "pan",
+            "class": "pci",
+            "action": "redact"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "pan": "4111111111111111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.pan"
+        ],
+        "content": {
+          "pan": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-last4-short-value",
+      "description": "last4 on a value that is not a PAN works on its string form: all but the last four characters.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "cardRef",
+            "class": "pci"
+          },
+          {
+            "name": "shortRef",
+            "class": "pci"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "cardRef": "123456789",
+          "shortRef": "ab12"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.cardRef",
+          "content.shortRef"
+        ],
+        "content": {
+          "cardRef": "*****6789",
+          "shortRef": "****"
+        }
+      }
+    },
+    {
+      "id": "default-class-level-action",
+      "description": "A class-level action sets the default action of every field of that class.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "personal": {
+            "action": "remove"
+          }
+        },
+        "fields": [
+          {
+            "name": "nickname",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "nickname": "neo",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.nickname"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-field-class-secret",
+      "description": "A fields entry of class secret removes its field.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "apiRef",
+            "class": "secret"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "apiRef": "x",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.apiRef"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-name-rule-on-object",
+      "description": "A name rule on an object replaces the whole value with one [REDACTED].",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "address",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "address": {
+            "line": "1 High St",
+            "city": "Leeds"
+          },
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.address"
+        ],
+        "content": {
+          "address": "[REDACTED]",
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-key-outside-charset",
+      "description": "A key outside letters, digits, _ and - is recorded as its parent path.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "first name",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "first name": "Ann"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content"
+        ],
+        "content": {
+          "first name": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-phone-detector",
+      "description": "The phone detector replaces an E.164 number.",
+      "input": {
+        "content": {
+          "msg": "call +447700900123 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "call [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-phone-needs-plus",
+      "description": "Digits without a leading + are not a phone number.",
+      "input": {
+        "content": {
+          "msg": "id 447700900123 ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "id 447700900123 ok"
+        }
+      }
+    },
+    {
+      "id": "default-ipv4-detector",
+      "description": "The IP detector replaces an IPv4 address.",
+      "input": {
+        "content": {
+          "msg": "from 203.0.113.7 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "from [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-ipv6-full-form",
+      "description": "The IP detector replaces a full-form IPv6 address.",
+      "input": {
+        "content": {
+          "msg": "from 2001:0db8:0000:0000:0000:ff00:0042:8329 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "from [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-not-an-ip",
+      "description": "A version number or a clock time is not an IP address.",
+      "input": {
+        "content": {
+          "msg": "version 1.2.3 at 10:15:30 UTC"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "version 1.2.3 at 10:15:30 UTC"
+        }
+      }
     }
   ]
 }

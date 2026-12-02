@@ -88,6 +88,106 @@
           "note": "[REDACTED]"
         }
       }
+    },
+    {
+      "id": "strict-nested-allow-by-name",
+      "description": "Allowing an object by name allows its subtree, except for the floor; anything else is redacted.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "orderId",
+          "customer"
+        ]
+      },
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "customer": {
+            "name": "Ann",
+            "password": "p"
+          },
+          "note": "x"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.customer.password",
+          "content.note"
+        ],
+        "content": {
+          "orderId": "A-1",
+          "customer": {
+            "name": "Ann"
+          },
+          "note": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "strict-object-walked-leaf-by-leaf",
+      "description": "An object that is not allowed keeps its structure: each scalar leaf becomes [REDACTED], including numbers, booleans and null.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "orderId"
+        ]
+      },
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "meta": {
+            "a": 1,
+            "b": [
+              true,
+              "x",
+              null
+            ]
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.meta.a",
+          "content.meta.b[]"
+        ],
+        "content": {
+          "orderId": "A-1",
+          "meta": {
+            "a": "[REDACTED]",
+            "b": [
+              "[REDACTED]",
+              "[REDACTED]",
+              "[REDACTED]"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "strict-pan-in-allowed-field",
+      "description": "The floor applies inside an allowed value: a PAN is reduced to its last four digits.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "note"
+        ]
+      },
+      "input": {
+        "content": {
+          "note": "card 4111111111111111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "card ************1111"
+        }
+      }
     }
   ]
 }
