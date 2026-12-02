@@ -13,7 +13,7 @@ Read [`docs/contract.md`](docs/contract.md) for what each part means: the field 
 
 ## Versioning
 
-The contract follows SemVer, independent of the connectors: a field removed or renamed, a meaning changed or a default loosened is a major version; an optional field, slug, detector or pack is a minor one. A consumer validates an event with the schema of the version in its `tenavu.contract.version`, since an older schema rejects a field added in a later minor. The audit event is a profile of `log-event.schema.json`, not a separate schema. Each connector embeds a copy of the schema of the version it implements; nothing depends on this repository at runtime. Every log event carries `tenavu.contract.version`.
+The contract follows SemVer, independent of the connectors: a field removed or renamed, a meaning changed or a default loosened is a major version; an optional field, slug, detector or pack is a minor one. A consumer validates an event with the schema of the version in its `tenavu.contract.version`, since an older schema rejects a `tenavu.*` or `otel.*` field added in a later minor. The audit event is a profile of `log-event.schema.json`, not a separate schema. Each connector embeds a copy of the schema of the version it implements; nothing depends on this repository at runtime. Every log event carries `tenavu.contract.version`.
 
 ## Checking an event
 

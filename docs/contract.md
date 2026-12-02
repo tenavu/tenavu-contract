@@ -41,7 +41,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `tenavu.contract.version` | yes | Attributes | `"1.0"` (major.minor) |
 | `tenavu.correlation_id` | yes | Attributes | Mule's `correlationId` |
 | `tenavu.flow.name`, `tenavu.trace_point` | no | Attributes | trace points: `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
-| `tenavu.masked_fields` | when masked | Attributes | paths (starting at `content`, `payload`, `body`, `exception.message` or `user.id`), NEVER values; `[]` stands for any array index; at most 50 |
+| `tenavu.masked_fields` | when masked | Attributes | paths (starting at `content` or `payload`, or `body`, `exception.message`, `user.id`, or the key of a masked top-level attribute; a key outside letters, digits, `_` and `-` is recorded as its parent path), NEVER values; `[]` stands for any array index; at most 50 |
 | `tenavu.truncated` | when cut | Attributes | see size |
 | `tenavu.content` | no | Attributes | what the application chose to log, masked |
 | `tenavu.payload` | no | Attributes | TRACE or DEBUG only, and only with `tenavu.payload.enabled=true` in the environment |
@@ -138,7 +138,7 @@ Sort code, account number, postcode, driving licence and passport are matched by
 - **`type`** = base + slug. The base comes from `tenavu.errors.type_base`; without it, `urn:tenavu:problem:` (RFC 9457 accepts a non-resolvable URI, section 3.1.1). A company chooses the base before its first deployment: changing it later changes the API's contract. The [IANA registry](https://www.rfc-editor.org/rfc/rfc9457#section-4.2) does not accept vendor-specific types.
 - **`title`** is fixed per `type` (section 3.1.3), in English.
 - **`correlationId`** always; **`errors[]`** (`detail` plus `pointer`, `parameter` or `header`) on validation 400s.
-- **Floor:** NEVER `error.description`, `error.detailedDescription`, a stack trace or the body of a called system ([section 5](https://www.rfc-editor.org/rfc/rfc9457#section-5)); status always 4xx or 5xx.
+- **Floor:** NEVER `error.description`, `error.detailedDescription`, a stack trace or the body of a called system, except a trusted-base problem passed up unchanged (below) ([section 5](https://www.rfc-editor.org/rfc/rfc9457#section-5)); status always 4xx or 5xx, and NEVER 408.
 
 **Slugs.** 400 `invalid-request`, 500 `internal`, 502 `upstream-error`, 503 `upstream-unavailable`, 504 `upstream-timeout`; any other status uses its RFC 9110 phrase in lowercase with hyphens (`not-found`, `conflict`, `unprocessable-content`).
 
@@ -156,7 +156,7 @@ Sort code, account number, postcode, driving licence and passport are matched by
 
 | What came from below | The application returns | Why |
 |---|---|---|
-| 4xx (`HTTP:BAD_REQUEST`, `HTTP:NOT_FOUND`, 409, 422…), except 408 | the same status; a 408 from below becomes 504 `upstream-timeout` (NEVER 408) | in an API-led chain a 4xx from below is almost always the client's intent |
+| 4xx other than 401, 403, 407, 408 and 429 (`HTTP:BAD_REQUEST`, `HTTP:NOT_FOUND`, 409, 422…) | the same status; a 408 from below becomes 504 `upstream-timeout` (NEVER 408) | in an API-led chain a 4xx from below is almost always the client's intent |
 | 401, 403, 407 (`HTTP:UNAUTHORIZED`, `HTTP:FORBIDDEN`) | 500 `internal` | the application's own credential failed; passed up, the client would renew its own token in a loop |
 | 429 (`HTTP:TOO_MANY_REQUESTS`) | 503 `upstream-unavailable`, with `Retry-After` when present | |
 | 500, 501, 502 (`HTTP:INTERNAL_SERVER_ERROR`, `HTTP:BAD_GATEWAY`) | 502 `upstream-error` | a 500 from the application becomes its own bug; a 502, a failure below it |
@@ -164,9 +164,9 @@ Sort code, account number, postcode, driving licence and passport are matched by
 | no response: `*:TIMEOUT` | **504** `upstream-timeout` | [RFC 9110 15.6.5](https://www.rfc-editor.org/rfc/rfc9110.html#status.504); NEVER 408, which is a slow client ([15.5.9](https://www.rfc-editor.org/rfc/rfc9110.html#status.408)) |
 | no response: `*:CONNECTIVITY`, `*:RETRY_EXHAUSTED` | **503** `upstream-unavailable` | |
 
-Rows match on the status of the response when there is one (`error.errorMessage.attributes.statusCode`), otherwise on the Mule error type; an error with no response and no row (the 3xx types, `HTTP:PARSING`, `HTTP:SECURITY`) falls to `ANY`.
+Rows match on the status of the response when there is one (`error.errorMessage.attributes.statusCode`), otherwise on the Mule error type. An error whose status or type matches no row (a 505, a 3xx raised by a response validator, `HTTP:PARSING`, `HTTP:SECURITY`) falls to `ANY`.
 
-Passing the status up is not passing the body up: the body is always the application's own Problem Details. The one exception is a problem from a trusted base: when the response is `problem+json` whose `type` starts with one of the bases in `tenavu.errors.trusted_type_bases` (empty by default, so nothing passes up unless the company lists its own bases), and the status the application returns is the same status the response carried, its `type`, `title`, `detail` and `errors` pass up whole. When the status changes (a 401 from below becomes 500), the table's slug and title apply and nothing of the lower body passes up.
+Passing the status up is not passing the body up: the body is always the application's own Problem Details. The one exception is a problem from a trusted base: when the response is `problem+json` whose `type` starts with one of the bases in `tenavu.errors.trusted_type_bases` (a comma-separated property, empty by default, each base ending in `/` or `:` so that `https://api.acme.com/` cannot match `https://api.acme.com.evil.net/`; so nothing passes up unless the company lists its own bases), and the status the application returns is the same status the response carried, its `type`, `title`, `detail` and `errors` pass up whole. When the status changes (a 401 from below becomes 500), the table's slug and title apply and nothing of the lower body passes up.
 
 **Lookup order:** application table (exact type, then `*:IDENTIFIER`), default table (exact type, then `*:IDENTIFIER`), `ANY`. An application may change status, slug, `title` and `detail` of any row and add rows for its own types (`ORDERS:NOT_FOUND` → 404); the floor does not change.
 
@@ -203,6 +203,6 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 
 ## 5. Versioning
 
-- **SemVer of the contract**, independent of the connectors. Major: a field removed or renamed, a meaning changed, a default loosened. Minor: an optional field, a slug, a detector or a pack added. Patch: text only. A consumer validates an event with the schema of the version in its `tenavu.contract.version`: an older schema rejects a field added in a later minor.
+- **SemVer of the contract**, independent of the connectors. Major: a field removed or renamed, a meaning changed, a default loosened. Minor: an optional field, a slug, a detector or a pack added. Patch: text only. A consumer validates an event with the schema of the version in its `tenavu.contract.version`: an older schema rejects a `tenavu.*` or `otel.*` field added in a later minor. Policy and pack files carry only a format number (`tenavu_policy`, `tenavu_pack`), which changes only in a major, so validate them with the schema of the contract version the connector implements.
 - Every event carries `tenavu.contract.version` (major.minor). Each connector embeds a copy of the schema of the version it implements and tests its own events against it; there is no runtime dependency.
 - Schemas are published at a stable URL per tag of this repository.

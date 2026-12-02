@@ -99,11 +99,11 @@
       ]
     },
     "tenavu.masked_fields": {
-      "description": "Paths the policy masked, never their values. A path starts at content, payload, body, exception.message or user.id; [] stands for any array index; deduplicated.",
+      "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^(content|payload|body|exception\\.message|user\\.id)(\\.[A-Za-z0-9_*-]+|\\[\\])*$"
+        "pattern": "^(content|payload)(\\.[A-Za-z0-9_-]+|\\[\\])*$|^(body|exception\\.message|user\\.id)$|^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$"
       },
       "uniqueItems": true,
       "maxItems": 50
@@ -163,8 +163,9 @@
       "type": "string"
     },
     "tenavu.audit.client.id": {
-      "description": "Actor of an audit event: the client application's client_id. Never the client_secret.",
-      "type": "string"
+      "description": "Actor of an audit event: the client application's client_id; the reserved value anonymous when no client is identified. Never the client_secret.",
+      "type": "string",
+      "minLength": 1
     },
     "tenavu.audit.action": {
       "type": "string",
@@ -180,7 +181,7 @@
   },
   "patternProperties": {
     "^(?!tenavu\\.|otel\\.)[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$": {
-      "description": "Any other OpenTelemetry semantic convention or company attribute (reverse-domain prefix). tenavu.* and otel.* are reserved. The value is a string, number, boolean or an array of these (the OpenTelemetry attribute types).",
+      "description": "Any other OpenTelemetry semantic convention or company attribute (reverse-domain prefix). tenavu.* and otel.* are reserved. The value is a string, number, boolean or an array of one of these types (the OpenTelemetry attribute types).",
       "oneOf": [
         {
           "type": [
@@ -192,11 +193,19 @@
         {
           "type": "array",
           "items": {
-            "type": [
-              "string",
-              "number",
-              "boolean"
-            ]
+            "type": "string"
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "boolean"
           }
         }
       ]

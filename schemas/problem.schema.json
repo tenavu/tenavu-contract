@@ -12,7 +12,7 @@
   ],
   "properties": {
     "type": {
-      "description": "type base + slug. The base comes from tenavu.errors.type_base; without it, urn:tenavu:problem:.",
+      "description": "type base + slug. The base comes from tenavu.errors.type_base (without it, urn:tenavu:problem:), except a trusted problem passed up from a called system, which keeps its own type.",
       "type": "string",
       "format": "uri",
       "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:.+$"
@@ -25,10 +25,14 @@
     "status": {
       "type": "integer",
       "minimum": 400,
-      "maximum": 599
+      "maximum": 599,
+      "not": {
+        "const": 408
+      },
+      "description": "Always 4xx or 5xx, and never 408."
     },
     "detail": {
-      "description": "Safe, human text for this occurrence; written by the application or the table, never taken from a Mule error.",
+      "description": "Safe, human text for this occurrence; written by the application or the table, never taken from a Mule error. A trusted problem passed up from a called system keeps its own detail.",
       "type": "string"
     },
     "instance": {
@@ -41,7 +45,7 @@
       "minLength": 1
     },
     "errors": {
-      "description": "Validation errors (status 400), one per problem found.",
+      "description": "Validation errors (status 400), one per problem found; a trusted problem passed up from a called system keeps its own errors.",
       "type": "array",
       "items": {
         "type": "object",
