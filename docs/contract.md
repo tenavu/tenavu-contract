@@ -62,14 +62,14 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `remove` | the field disappears (its path stays in `tenavu.masked_fields`) | `secret` (always), `pci`, `personal` |
 | `redact` | `"[REDACTED]"` | `pci`, `personal` (default) |
 | `last4` | `"************1234"` | `pci` (default) |
-| `hash` | `"hmac:"` + hex of the first 16 bytes of HMAC-SHA256 with the environment's key | `personal`, opt-in |
+| `hash` | `"hmac:"` + the lowercase hex of the first 16 bytes of HMAC-SHA256, the environment's key and the value taken as UTF-8 | `personal`, opt-in |
 
 `hash` only applies with `tenavu.policy.hash_key` in the environment; without it the connector falls back to `redact` and warns once. A hash is pseudonymisation: under the UK GDPR it is still personal data.
 
 **Floor.** No layer goes below it:
 
 - A field with a floor name is removed. Floor names: `password`, `passwd`, `pwd`, `secret`, `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `authorization`, `proxy_authorization`, `cookie`, `set_cookie`, `api_key`, `x_api_key`, `private_key`, `cvv`, `cvc`, `pin`, `track_data`. Floor detectors (patterns below) replace their match.
-- A PAN (13 to 19 digits passing Luhn) NEVER appears in full: at most `last4`.
+- A PAN (13 to 19 digits passing Luhn, found by the `pan` procedure below, in a string or as a JSON integer) NEVER appears in full: at most `last4`.
 - `tenavu.payload` and `exception.stacktrace` NEVER at INFO or above.
 - `error.description` is masked before it becomes `exception.message`.
 - `tenavu.masked_fields` NEVER carries values.
@@ -78,19 +78,25 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Neutral detectors**, on in `default` mode and switchable by policy: `email`, `iban`, `phone_e164` and `ip_address` (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Detector patterns.** The core has exactly these detectors (Java regular expressions, matched anywhere in a string value). A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text.
+**Detectors.** The core has exactly these detectors. Patterns are Java regular expressions written with ASCII classes and look-arounds only (no `\b`, `\s` or `\d`, whose meaning changes with the JDK), matched anywhere in a string value. A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default, and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text. A JSON integer is tested as its decimal string, so a PAN held as a number is found (and a masked number becomes a string).
 
-| Detector | Class | Pattern | Check |
-|---|---|---|---|
-| `jwt` | secret | `\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` | |
-| `bearer` | secret | `(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+` | the match includes the word |
-| `basic` | secret | `(?i)\bBasic\s+[A-Za-z0-9+/=]{8,}` | the match includes the word |
-| `pem_private_key` | secret | `-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----` | |
-| `pan` | pci | `\b[0-9](?:[ -]?[0-9]){12,18}\b` | Luhn on the digits; 13 to 19 digits, one space or hyphen allowed between digits |
-| `email` | personal | `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+` | |
-| `iban` | personal | `\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b` | mod 97 |
-| `phone_e164` | personal | `\+[1-9][0-9]{7,14}\b` | the leading `+` is required |
-| `ip_address` | personal | IPv4 `\b(?:(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\.){3}(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\b`, or full-form IPv6 `\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b` | compressed IPv6 is not detected in 1.0 |
+| Detector | Class | Floor | Pattern | Check |
+|---|---|---|---|---|
+| `jwt` | secret | yes | `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` | |
+| `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer[ \t ]+[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
+| `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic[ \t ]+[A-Za-z0-9+/=]{8,}` | the match includes the word |
+| `pem_private_key` | secret | yes | `-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----\|[\s\S]*)` | a block with no END line is replaced up to the end of the string |
+| `pan` | pci | yes | a procedure, below | Luhn |
+| `email` | personal | no | `(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+` | |
+| `iban` | personal | no | `(?<![A-Za-z0-9_])[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}(?![A-Za-z0-9_])` | mod 97 |
+| `phone_e164` | personal | no | `\+[1-9][0-9]{7,14}(?![0-9])` | the leading `+` is required |
+| `ip_address` | personal | no | IPv4 `(?<![0-9.])(?:(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\.){3}(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})(?![0-9])`, or full-form IPv6 `(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}(?![0-9A-Fa-f:])` | compressed IPv6 is not detected in 1.0 |
+
+**The `pan` procedure.** Scan the string left to right. At each digit that is not preceded by a digit, build the candidates that start there: runs of 19, 18, … 13 digits, where a single space or hyphen may stand between two digits, that end at a digit not followed by a digit. Take the longest candidate whose digits pass Luhn, replace it, and continue after it; if none passes, go on to the next digit that is not preceded by a digit. (A pattern alone would take `4111111111111111 123` as one failing 19-digit run and leak the PAN; the procedure falls back to the 16 digits.)
+
+**Order.** Detectors run in the order of the table, then the detectors of the packs in the order of `packs`; each runs on the text the previous one left. So `Basic <jwt>` loses its token to `jwt` first, and `user@203.0.113.7` is one e-mail, not an address with a hidden IP.
+
+**The floor is pattern-based.** It catches the formats above, not every disguise: a PAN split by two spaces or by dots, a bearer token with characters outside the class. Where that matters, use `strict` mode. `Bearer` and `Basic` are case-insensitive, so ordinary prose such as `Basic membership` is replaced too: the floor prefers hiding to reading.
 
 **`last4` on a field** works on the value's string form: every character but the last four becomes `*`, so a value of four characters or fewer becomes all asterisks.
 
@@ -100,7 +106,7 @@ The [conformance vectors](../vectors) pin all of this.
 
 **Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
 
-**`allow` entries** are a field name (normalised, at any depth) or a path, as in `fields`. Allowing an object or an array allows its whole subtree, except for the floor.
+**`allow` entries** are a path when they start with `content.` or `payload.`, otherwise a field name (normalised, at any depth). Allowing an object or an array allows its whole subtree, except for the floor.
 
 **Strict mode.** Only what is in `allow` passes. A scalar (string, number, boolean or null) that is not allowed becomes the string `"[REDACTED]"`; an object or an array that is not allowed is walked leaf by leaf, so its structure stays. The floor applies first and inside allowed values: a secret is removed, not redacted, and a PAN in an allowed field is reduced to its last four digits.
 
@@ -113,6 +119,8 @@ The [conformance vectors](../vectors) pin all of this.
 3. Company policy, through `extends`, loaded from the classpath at `tenavu/policies/<name>.yaml` (a jar the company publishes).
 4. Application policy.
 5. Environment properties: `tenavu.policy.mode`, `tenavu.payload.enabled` (default `false`) and `tenavu.policy.hash_key` (a secure property).
+
+**How layers combine.** Packs first, then each company policy named in `extends`, in order (a company policy may have its own `extends`, loaded before it; a cycle is an error), then the application policy. Per key: `mode`, each class under `classes` and each detector under `detectors` are replaced by the later layer; `fields` entries are keyed by their normalised `name` or their `path`, and a later entry with the same key replaces the earlier one; `allow` and `packs` are the union of all layers. Environment properties win over every file.
 
 ```yaml
 tenavu_policy: 1
@@ -127,7 +135,7 @@ fields:
 allow: [orderId, status, amount]
 ```
 
-**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression plus, when needed, a generic core checksum: `luhn`, `mod97` or `mod11` with weights). The core has nothing country-specific. The first pack, `uk`, ships with the logger; a company pack lives at `tenavu/packs/<name>.yaml`.
+**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here; a company pack lives at `tenavu/packs/<name>.yaml`.
 
 ```yaml
 tenavu_pack: 1
@@ -138,12 +146,14 @@ names:
 detectors:
   - id: uk_nino
     class: personal
-    regex: '\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b'
+    regex: '(?<![A-Za-z0-9_])(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?[0-9]{2} ?[0-9]{2} ?[0-9]{2} ?[A-D](?![A-Za-z0-9_])'
   - id: uk_nhs_number
     class: personal
-    regex: '\b\d{3}[ -]?\d{3}[ -]?\d{4}\b'
+    regex: '(?<![0-9])[0-9]{3}[ -]?[0-9]{3}[ -]?[0-9]{4}(?![0-9])'
     checksum: { algorithm: mod11, weights: [10, 9, 8, 7, 6, 5, 4, 3, 2] }
 ```
+
+**Checksums.** `luhn` and `mod11` run on the digits of the match. `mod11` multiplies each digit before the check digit by its weight and sums; the check digit is `11 - (sum mod 11)`, with 11 read as 0, and a result of 10 makes the number invalid; the number's last digit must equal the check digit. `mod97` is the IBAN check on the whole match: move the first four characters to the end, turn letters into numbers (A=10 … Z=35), and the number mod 97 must be 1. A match that fails its checksum is left alone.
 
 Sort code, account number, postcode, driving licence and passport are matched by name only: as values they give too many false positives (a sort code looks like a date).
 
@@ -194,7 +204,7 @@ Rows match on the status of the response when there is one (`error.errorMessage.
 
 Passing the status up is not passing the body up: the body is always the application's own Problem Details. The one exception is a problem from a trusted base: when the response is `problem+json` whose `type` starts with one of the bases in `tenavu.errors.trusted_type_bases` (a comma-separated property, empty by default, each base ending in `/` or `:` so that `https://api.acme.com/` cannot match `https://api.acme.com.evil.net/`; so nothing passes up unless the company lists its own bases), and the status the application returns is the same status the response carried, its `type`, `title`, `detail` and `errors` pass up whole. When the status changes (a 401 from below becomes 500), the table's slug and title apply and nothing of the lower body passes up.
 
-**Lookup order:** application table (exact type, then `*:IDENTIFIER`), default table (exact type, then `*:IDENTIFIER`), `ANY`. An application may change status, slug, `title` and `detail` of any row and add rows for its own types (`ORDERS:NOT_FOUND` → 404); the floor does not change.
+**Lookup order:** application table (exact type, then `*:IDENTIFIER`), default table (exact type, then `*:IDENTIFIER`), `ANY`. An application may change status, slug, `title` and `detail` of any row and add rows for its own types (`ORDERS:NOT_FOUND` → 404); the floor does not change. An application row keyed by an error type applies whenever the error has that type, whatever the response status, and is consulted before the default rows that match on status.
 
 **In the log:** the error connector logs an event with `tenavu.trace_point: EXCEPTION`, ERROR for 5xx and WARN for 4xx, `error.type` (the Mule type), `http.response.status_code`, `tenavu.problem.type` and a masked `exception.message`; `exception.stacktrace` only at DEBUG or TRACE.
 

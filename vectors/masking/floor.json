@@ -198,7 +198,7 @@
           "content.cvc",
           "content.pin",
           "content.track_data",
-          "content.client.secret"
+          "content"
         ],
         "content": {
           "orderId": "A-1"
@@ -376,6 +376,108 @@
         ],
         "content": {
           "msg": "card [REDACTED] x"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-then-cvv",
+      "description": "A PAN followed by a separate number: the 19-digit run fails Luhn, the procedure falls back to the 16 digits and the PAN does not leak.",
+      "input": {
+        "content": {
+          "msg": "card 4111111111111111 123 ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ************1111 123 ok"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-then-expiry",
+      "description": "A PAN followed by an expiry date is masked and the date stays.",
+      "input": {
+        "content": {
+          "msg": "card 4111 1111 1111 1111 12/27"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ************1111 12/27"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-glued-to-letters",
+      "description": "Letters around a digit run do not hide a PAN: only a digit before or after the run matters, so the PAN is still found.",
+      "input": {
+        "content": {
+          "msg": "ref4111111111111111x"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "ref************1111x"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-json-number",
+      "description": "A PAN held as a JSON integer is found; the masked value is a string.",
+      "input": {
+        "content": {
+          "n": 4111111111111111
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.n"
+        ],
+        "content": {
+          "n": "************1111"
+        }
+      }
+    },
+    {
+      "id": "floor-pem-truncated",
+      "description": "A PEM block with no END line is replaced up to the end of the string.",
+      "input": {
+        "content": {
+          "blob": "x -----BEGIN RSA PRIVATE KEY-----\nMIIEvQIBADANBgkq"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.blob"
+        ],
+        "content": {
+          "blob": "x [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-order-jwt-before-basic",
+      "description": "Detectors run in table order: the jwt detector takes the token first, so Basic is left with a replaced token.",
+      "input": {
+        "content": {
+          "hdr": "Basic eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.hdr"
+        ],
+        "content": {
+          "hdr": "Basic [REDACTED]"
         }
       }
     }

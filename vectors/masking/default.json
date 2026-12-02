@@ -640,6 +640,23 @@
           "msg": "version 1.2.3 at 10:15:30 UTC"
         }
       }
+    },
+    {
+      "id": "default-order-email-before-ip",
+      "description": "Neutral detectors run in table order: the whole text is one e-mail, with no address left hidden inside it.",
+      "input": {
+        "content": {
+          "msg": "mail user@203.0.113.7 sent"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED] sent"
+        }
+      }
     }
   ]
 }

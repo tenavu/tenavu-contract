@@ -22,7 +22,7 @@ The vectors test masking only. Whether `tenavu.payload` appears at all (the seve
 
 ## The rules live in the contract
 
-Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md), in the data policy section (the detector patterns, `last4`, strict mode, `allow`) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
+Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md) or in a pack file under [`packs/`](../packs), in the data policy section (the detector patterns, `last4`, strict mode, `allow`) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
 
 ## Checking the vectors
 

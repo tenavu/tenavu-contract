@@ -22,7 +22,7 @@ The contract follows SemVer, independent of the connectors: a field removed or r
 uv run --with jsonschema --with pyyaml python scripts/check.py
 ```
 
-It validates the schemas, the examples in `docs/contract.md` and the conformance vectors. To check one event, validate it against `schemas/log-event.schema.json` with any JSON Schema 2020-12 validator.
+It validates the schemas, the examples in `docs/contract.md`, the packs in `packs/` and the conformance vectors. To check one event, validate it against `schemas/log-event.schema.json` with any JSON Schema 2020-12 validator.
 
 ## Licence
 
