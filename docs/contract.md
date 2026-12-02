@@ -110,7 +110,7 @@ The floor matches the formats of the table and the names in its list, and nothin
 - a PAN with digits glued to it (`4111111111111111123`, a PAN followed by its expiry date with no separator), split by two spaces, dots, tabs, newlines, a no-break space (U+00A0, U+202F) or any separator but a single space or hyphen, or written with non-ASCII digits;
 - a key of an object: apart from the floor detectors, a key is data, passes in every mode (`strict` too) and its text can reach `tenavu.masked_fields`; do not use personal data as keys;
 - a number that is not a PAN but passes Luhn is masked (about one 13-digit timestamp in ten), as is any ordinary text a pattern matches (`Basic membership`);
-- the attributes the contract does not name as masked.
+- the top-level values excluded under "Values outside `content` and `payload`"; and on the others, free text in `body` or `exception.message` passes unless a detector matches it.
 
 `strict` mode adds the allow-list for values; it does not fix any item above. Where one matters, keep the data out of the event.
 
@@ -129,6 +129,8 @@ The [conformance vectors](../vectors) pin all of this.
 **Which rule wins.** A path rule beats a name rule; a `fields` rule beats a pack's `names`; `allow` exempts a field from name rules, path rules and non-floor detectors, in `strict` mode too. `allow` is a union over the layers and no later layer can take an entry back: a company `allow` of `customer` exempts `customer.dateOfBirth` from the application's own rule. A pack's detectors run in the order its pack first appears when the layers are walked in order.
 
 **Floor detectors on keys.** A key is a string too: the floor detectors run on it, and a key they change is written changed, with its path recorded as the parent's, as for a key outside the allowed characters; everything below such a key is recorded as that parent too. So a map keyed by card number does not leak the PAN.
+
+**Values outside `content` and `payload`.** The floor and the detectors in effect (the neutral ones the merged policy leaves on and those of every pack in `packs`) apply to `body`, `exception.message`, `exception.stacktrace`, `user.id` and every other top-level attribute, whoever fills it, except `timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated`. `strict` mode never applies to them, and neither do `allow`, `fields` rules or the names of a pack or policy; the floor's names apply to an attribute's key. `user.id` is `[REDACTED]` whatever the `personal` action (never hashed or removed) and its path is recorded; only an audit event may carry it, when the audit connector's configuration releases it. Each element of an array attribute is masked as a value, and an array with a masked number becomes `"[REDACTED]"` whole; the path recorded is the attribute's key. A top-level attribute whose key a floor detector would change is removed, and its key is not recorded.
 
 **Names.** Normalising a name means removing `_`, `-` and `.` and folding the letters `A`-`Z` to `a`-`z`, and only those, whatever the locale of the JVM. A name is matched whole: `newPassword`, `db_password` or `authToken` are not floor names and pass in `default` mode. Use `fields` or `strict` mode for them.
 
@@ -163,7 +165,7 @@ fields:
 allow: [orderId, status, amount]
 ```
 
-**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here; a company pack lives at `tenavu/packs/<name>.yaml`.
+**Country packs** are declarative YAML, no code: field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here; a company pack lives at `tenavu/packs/<name>.yaml`. A pack that ships inside a tenavu connector cannot be replaced: it is read from the connector's own resources, never from `tenavu/packs/`. A file `tenavu/packs/<name>.yaml` on the classpath with the name of a shipped pack stops the deployment, whether or not a policy lists it, and so does a listed company pack whose `name` is a shipped pack's name; the error names the file's classpath location. A company adds its rules in a pack with another name, listed in `packs` next to the shipped one. A pack name without `-` is reserved for packs that ship with tenavu: a company pack's name has one (`acme-uk`), and a listed company pack without one stops the deployment.
 
 ```yaml
 tenavu_pack: 1
@@ -263,7 +265,7 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 
 - Required: `tenavu.audit.client.id`, `tenavu.audit.action`, `tenavu.audit.resource.type` and `tenavu.outcome`; optional: `tenavu.audit.resource.id` and `user.id`. When no client is identified (for example a `denied` before authentication), `tenavu.audit.client.id` is the reserved value `anonymous`.
 - Actor: the client application (`tenavu.audit.client.id`); `user.id` only when the token carries an end user. The `client_secret` NEVER appears (floor).
-- `user.id` is class `personal`; the audit policy may release it explicitly.
+- `user.id` is class `personal`. In a log event it is always `[REDACTED]` (section 2); the audit connector's configuration may release it in an audit event.
 - `tenavu.outcome`: `success`, `failure` or `denied`. Goes through the `tenavu.audit` logger.
 - Business events from `audit-logging-lib`: `processStage` → `tenavu.process.stage`, `eventType` → `otel.event.name` with the application's domain (`orders.request_completed`), `outcome` → `tenavu.outcome` in lowercase.
 
