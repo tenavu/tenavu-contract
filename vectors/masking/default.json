@@ -1,0 +1,730 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: default.",
+  "cases": [
+    {
+      "id": "default-email-detector",
+      "description": "The neutral email detector replaces an e-mail in a value (class personal, default action redact).",
+      "input": {
+        "content": {
+          "contact": "alice@example.com",
+          "status": "NEW"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.contact"
+        ],
+        "content": {
+          "contact": "[REDACTED]",
+          "status": "NEW"
+        }
+      }
+    },
+    {
+      "id": "default-email-in-text",
+      "description": "A detector replaces only the part that matched.",
+      "input": {
+        "content": {
+          "msg": "mail alice@example.com now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-iban-detector",
+      "description": "The neutral IBAN detector (mod 97) replaces a valid IBAN.",
+      "input": {
+        "content": {
+          "account": "GB82WEST12345698765432"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.account"
+        ],
+        "content": {
+          "account": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-iban-bad-checksum",
+      "description": "An IBAN-shaped string that fails mod 97 stays.",
+      "input": {
+        "content": {
+          "account": "GB00WEST12345698765432"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "account": "GB00WEST12345698765432"
+        }
+      }
+    },
+    {
+      "id": "default-detector-off",
+      "description": "A policy can turn a neutral detector off.",
+      "policy": {
+        "tenavu_policy": 1,
+        "detectors": {
+          "email": false
+        }
+      },
+      "input": {
+        "content": {
+          "contact": "alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "contact": "alice@example.com"
+        }
+      }
+    },
+    {
+      "id": "default-field-by-name",
+      "description": "A policy field by name protects its value whatever it holds.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "dateOfBirth",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "dateOfBirth": "1990-01-02",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.dateOfBirth"
+        ],
+        "content": {
+          "dateOfBirth": "[REDACTED]",
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-field-by-path-array",
+      "description": "A path with [] covers every array element and is recorded once.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "path": "content.customers[].name",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "customers": [
+            {
+              "name": "Ann",
+              "id": 1
+            },
+            {
+              "name": "Bob",
+              "id": 2
+            }
+          ]
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.customers[].name"
+        ],
+        "content": {
+          "customers": [
+            {
+              "name": "[REDACTED]",
+              "id": 1
+            },
+            {
+              "name": "[REDACTED]",
+              "id": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "default-pci-last4-by-field",
+      "description": "A pci field with the default action keeps the last four digits.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "pan",
+            "class": "pci"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "pan": "4111111111111111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.pan"
+        ],
+        "content": {
+          "pan": "************1111"
+        }
+      }
+    },
+    {
+      "id": "default-personal-remove",
+      "description": "A field can choose remove for personal.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "nickname",
+            "class": "personal",
+            "action": "remove"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "nickname": "neo",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.nickname"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-hash-with-key",
+      "description": "hash uses HMAC-SHA256 with the environment key: hmac: plus the hex of the first 16 bytes.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "path": "content.email",
+            "class": "personal",
+            "action": "hash"
+          }
+        ]
+      },
+      "environment": {
+        "tenavu.policy.hash_key": "test-key"
+      },
+      "input": {
+        "content": {
+          "email": "alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.email"
+        ],
+        "content": {
+          "email": "hmac:f4ec100211f13d19d596a3b4a8d60f6a"
+        }
+      }
+    },
+    {
+      "id": "default-hash-without-key",
+      "description": "Without a key, hash falls back to redact.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "path": "content.email",
+            "class": "personal",
+            "action": "hash"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "email": "alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.email"
+        ],
+        "content": {
+          "email": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-allow-exempts-detector",
+      "description": "In default mode allow exempts a field from name rules and non-floor detectors.",
+      "policy": {
+        "tenavu_policy": 1,
+        "allow": [
+          "orderId"
+        ]
+      },
+      "input": {
+        "content": {
+          "orderId": "alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "orderId": "alice@example.com"
+        }
+      }
+    },
+    {
+      "id": "default-payload-masked-too",
+      "description": "The payload is masked by the same rules and recorded under payload.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": []
+      },
+      "input": {
+        "payload": {
+          "user": {
+            "password": "p",
+            "name": "Ann"
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "payload.user.password"
+        ],
+        "payload": {
+          "user": {
+            "name": "Ann"
+          }
+        }
+      }
+    },
+    {
+      "id": "default-masked-fields-deduplicated",
+      "description": "The same path is recorded once.",
+      "input": {
+        "content": {
+          "a": "x@y.com",
+          "b": [
+            {
+              "c": "p@q.com"
+            },
+            {
+              "c": "r@s.com"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.a",
+          "content.b[].c"
+        ],
+        "content": {
+          "a": "[REDACTED]",
+          "b": [
+            {
+              "c": "[REDACTED]"
+            },
+            {
+              "c": "[REDACTED]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "default-pci-remove",
+      "description": "A pci field can choose remove.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "pan",
+            "class": "pci",
+            "action": "remove"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "pan": "4111111111111111",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.pan"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-pci-redact-by-field",
+      "description": "A pci field can choose redact.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "pan",
+            "class": "pci",
+            "action": "redact"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "pan": "4111111111111111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.pan"
+        ],
+        "content": {
+          "pan": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-last4-short-value",
+      "description": "last4 on a value that is not a PAN works on its string form: all but the last four characters.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "cardRef",
+            "class": "pci"
+          },
+          {
+            "name": "shortRef",
+            "class": "pci"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "cardRef": "123456789",
+          "shortRef": "ab12"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.cardRef",
+          "content.shortRef"
+        ],
+        "content": {
+          "cardRef": "*****6789",
+          "shortRef": "****"
+        }
+      }
+    },
+    {
+      "id": "default-class-level-action",
+      "description": "A class-level action sets the default action of every field of that class.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "personal": {
+            "action": "remove"
+          }
+        },
+        "fields": [
+          {
+            "name": "nickname",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "nickname": "neo",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.nickname"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-field-class-secret",
+      "description": "A fields entry of class secret removes its field.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "apiRef",
+            "class": "secret"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "apiRef": "x",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.apiRef"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-name-rule-on-object",
+      "description": "A name rule on an object replaces the whole value with one [REDACTED].",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "address",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "address": {
+            "line": "1 High St",
+            "city": "Leeds"
+          },
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.address"
+        ],
+        "content": {
+          "address": "[REDACTED]",
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "default-key-outside-charset",
+      "description": "A key outside letters, digits, _ and - is recorded as its parent path.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "first name",
+            "class": "personal"
+          }
+        ]
+      },
+      "input": {
+        "content": {
+          "first name": "Ann"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content"
+        ],
+        "content": {
+          "first name": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-phone-detector",
+      "description": "The phone detector replaces an E.164 number.",
+      "input": {
+        "content": {
+          "msg": "call +447700900123 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "call [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-phone-needs-plus",
+      "description": "Digits without a leading + are not a phone number.",
+      "input": {
+        "content": {
+          "msg": "id 447700900123 ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "id 447700900123 ok"
+        }
+      }
+    },
+    {
+      "id": "default-ipv4-detector",
+      "description": "The IP detector replaces an IPv4 address.",
+      "input": {
+        "content": {
+          "msg": "from 203.0.113.7 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "from [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-ipv6-full-form",
+      "description": "The IP detector replaces a full-form IPv6 address.",
+      "input": {
+        "content": {
+          "msg": "from 2001:0db8:0000:0000:0000:ff00:0042:8329 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "from [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-not-an-ip",
+      "description": "A version number or a clock time is not an IP address.",
+      "input": {
+        "content": {
+          "msg": "version 1.2.3 at 10:15:30 UTC"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "version 1.2.3 at 10:15:30 UTC"
+        }
+      }
+    },
+    {
+      "id": "default-order-email-before-ip",
+      "description": "The e-mail span and the address inside it overlap and merge: one [REDACTED], with no address left hidden.",
+      "input": {
+        "content": {
+          "msg": "mail user@203.0.113.7 sent"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED] sent"
+        }
+      }
+    },
+    {
+      "id": "default-iban-not-shown-as-pan",
+      "description": "An IBAN whose digits pass Luhn is redacted as an IBAN, not shown as a PAN.",
+      "input": {
+        "content": {
+          "acct": "GB08WEST12345698765406"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.acct"
+        ],
+        "content": {
+          "acct": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-phone-not-shown-as-pan",
+      "description": "A phone number whose digits pass Luhn is redacted as a phone number.",
+      "input": {
+        "content": {
+          "tel": "+8613800138002"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.tel"
+        ],
+        "content": {
+          "tel": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-email-non-ascii",
+      "description": "An address with non-ASCII letters is masked whole.",
+      "input": {
+        "content": {
+          "msg": "mail josé.garcía@example.com now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-basic-inside-email",
+      "description": "A Basic match that eats part of an e-mail address merges with it: one [REDACTED].",
+      "input": {
+        "content": {
+          "msg": "mail john.basic+news@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "mail [REDACTED]"
+        }
+      }
+    }
+  ]
+}

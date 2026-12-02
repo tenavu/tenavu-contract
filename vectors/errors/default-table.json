@@ -1,0 +1,441 @@
+{
+  "contract": "1.0",
+  "kind": "errors",
+  "description": "Default error table vectors: the application's own errors and errors from a called system.",
+  "cases": [
+    {
+      "id": "own-apikit-bad-request",
+      "description": "APIKIT:BAD_REQUEST reaches the caller as 400 invalid-request.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:BAD_REQUEST"
+      },
+      "expected": {
+        "status": 400,
+        "slug": "invalid-request"
+      }
+    },
+    {
+      "id": "own-validation",
+      "description": "MULE:VALIDATION reaches the caller as 400 invalid-request.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:VALIDATION"
+      },
+      "expected": {
+        "status": 400,
+        "slug": "invalid-request"
+      }
+    },
+    {
+      "id": "own-unauthorized",
+      "description": "MULE:SERVER_SECURITY reaches the caller as 401 unauthorized.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:SERVER_SECURITY"
+      },
+      "expected": {
+        "status": 401,
+        "slug": "unauthorized"
+      }
+    },
+    {
+      "id": "own-forbidden",
+      "description": "MULE:NOT_PERMITTED reaches the caller as 403 forbidden.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:NOT_PERMITTED"
+      },
+      "expected": {
+        "status": 403,
+        "slug": "forbidden"
+      }
+    },
+    {
+      "id": "own-not-found",
+      "description": "APIKIT:NOT_FOUND reaches the caller as 404 not-found.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:NOT_FOUND"
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found"
+      }
+    },
+    {
+      "id": "own-method-not-allowed",
+      "description": "APIKIT:METHOD_NOT_ALLOWED reaches the caller as 405 method-not-allowed.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:METHOD_NOT_ALLOWED"
+      },
+      "expected": {
+        "status": 405,
+        "slug": "method-not-allowed"
+      }
+    },
+    {
+      "id": "own-not-acceptable",
+      "description": "APIKIT:NOT_ACCEPTABLE reaches the caller as 406 not-acceptable.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:NOT_ACCEPTABLE"
+      },
+      "expected": {
+        "status": 406,
+        "slug": "not-acceptable"
+      }
+    },
+    {
+      "id": "own-unsupported-media-type",
+      "description": "APIKIT:UNSUPPORTED_MEDIA_TYPE reaches the caller as 415 unsupported-media-type.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:UNSUPPORTED_MEDIA_TYPE"
+      },
+      "expected": {
+        "status": 415,
+        "slug": "unsupported-media-type"
+      }
+    },
+    {
+      "id": "own-not-implemented",
+      "description": "APIKIT:NOT_IMPLEMENTED reaches the caller as 501 not-implemented.",
+      "scenario": "own",
+      "input": {
+        "error_type": "APIKIT:NOT_IMPLEMENTED"
+      },
+      "expected": {
+        "status": 501,
+        "slug": "not-implemented"
+      }
+    },
+    {
+      "id": "own-expression",
+      "description": "MULE:EXPRESSION reaches the caller as 500 internal.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:EXPRESSION"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "own-transformation",
+      "description": "MULE:TRANSFORMATION reaches the caller as 500 internal.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:TRANSFORMATION"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "own-unknown-falls-to-any",
+      "description": "An error with no row falls to ANY.",
+      "scenario": "own",
+      "input": {
+        "error_type": "MULE:UNKNOWN"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-400",
+      "description": "A 400 from below is the client's intent: passed up.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:BAD_REQUEST",
+        "response_status": 400
+      },
+      "expected": {
+        "status": 400,
+        "slug": "invalid-request"
+      }
+    },
+    {
+      "id": "called-404",
+      "description": "A 404 from below passes up.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found"
+      }
+    },
+    {
+      "id": "called-409",
+      "description": "A 409 from below passes up.",
+      "scenario": "called",
+      "input": {
+        "response_status": 409
+      },
+      "expected": {
+        "status": 409,
+        "slug": "conflict"
+      }
+    },
+    {
+      "id": "called-422",
+      "description": "A 422 from below passes up.",
+      "scenario": "called",
+      "input": {
+        "response_status": 422
+      },
+      "expected": {
+        "status": 422,
+        "slug": "unprocessable-content"
+      }
+    },
+    {
+      "id": "called-401-becomes-500",
+      "description": "The application's own credential failed: 401 from below is 500, never 401.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:UNAUTHORIZED",
+        "response_status": 401
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-403-becomes-500",
+      "description": "403 from below is 500.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:FORBIDDEN",
+        "response_status": 403
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-407-becomes-500",
+      "description": "407 from below is 500.",
+      "scenario": "called",
+      "input": {
+        "response_status": 407
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-429-becomes-503",
+      "description": "429 from below is 503; Retry-After is kept when present.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:TOO_MANY_REQUESTS",
+        "response_status": 429,
+        "response_headers": {
+          "Retry-After": "30"
+        }
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable",
+        "retry_after": "30"
+      }
+    },
+    {
+      "id": "called-408-becomes-504",
+      "description": "A 408 from below is never passed up: 504.",
+      "scenario": "called",
+      "input": {
+        "response_status": 408
+      },
+      "expected": {
+        "status": 504,
+        "slug": "upstream-timeout"
+      }
+    },
+    {
+      "id": "called-500-becomes-502",
+      "description": "A 500 from below makes the application's own 500 a bug and this a 502.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:INTERNAL_SERVER_ERROR",
+        "response_status": 500
+      },
+      "expected": {
+        "status": 502,
+        "slug": "upstream-error"
+      }
+    },
+    {
+      "id": "called-501-becomes-502",
+      "description": "501 from below is 502.",
+      "scenario": "called",
+      "input": {
+        "response_status": 501
+      },
+      "expected": {
+        "status": 502,
+        "slug": "upstream-error"
+      }
+    },
+    {
+      "id": "called-502-passes-as-502",
+      "description": "502 from below is 502.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:BAD_GATEWAY",
+        "response_status": 502
+      },
+      "expected": {
+        "status": 502,
+        "slug": "upstream-error"
+      }
+    },
+    {
+      "id": "called-503-passes",
+      "description": "503 from below passes up.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:SERVICE_UNAVAILABLE",
+        "response_status": 503
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable"
+      }
+    },
+    {
+      "id": "called-504-passes",
+      "description": "504 from below passes up.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:GATEWAY_TIMEOUT",
+        "response_status": 504
+      },
+      "expected": {
+        "status": 504,
+        "slug": "upstream-timeout"
+      }
+    },
+    {
+      "id": "called-505-falls-to-any",
+      "description": "A status with no row falls to ANY.",
+      "scenario": "called",
+      "input": {
+        "response_status": 505
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-no-response-timeout",
+      "description": "No response, HTTP:TIMEOUT: 504, never 408.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:TIMEOUT"
+      },
+      "expected": {
+        "status": 504,
+        "slug": "upstream-timeout"
+      }
+    },
+    {
+      "id": "called-no-response-other-timeout",
+      "description": "*:TIMEOUT matches any namespace, including one with a hyphen.",
+      "scenario": "called",
+      "input": {
+        "error_type": "ANYPOINT-MQ:TIMEOUT"
+      },
+      "expected": {
+        "status": 504,
+        "slug": "upstream-timeout"
+      }
+    },
+    {
+      "id": "called-no-response-connectivity",
+      "description": "No response, HTTP:CONNECTIVITY: 503.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:CONNECTIVITY"
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable"
+      }
+    },
+    {
+      "id": "called-no-response-db-connectivity",
+      "description": "*:CONNECTIVITY matches any namespace.",
+      "scenario": "called",
+      "input": {
+        "error_type": "DB:CONNECTIVITY"
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable"
+      }
+    },
+    {
+      "id": "called-no-response-retry-exhausted",
+      "description": "*:RETRY_EXHAUSTED: 503.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:RETRY_EXHAUSTED"
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable"
+      }
+    },
+    {
+      "id": "called-parsing-falls-to-any",
+      "description": "A type with no row and no response falls to ANY.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:PARSING"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    },
+    {
+      "id": "called-451-client-error",
+      "description": "A 4xx with no phrase in RFC 9110 passes up with the slug client-error.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:CLIENT_SECURITY",
+        "response_status": 451
+      },
+      "expected": {
+        "status": 451,
+        "slug": "client-error"
+      }
+    },
+    {
+      "id": "called-type-without-status",
+      "description": "A type of a called system with no response status does not take a response status from its name: ANY applies.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:NOT_FOUND"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal"
+      }
+    }
+  ]
+}

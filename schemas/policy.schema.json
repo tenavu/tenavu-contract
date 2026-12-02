@@ -4,33 +4,69 @@
   "title": "tenavu data policy",
   "description": "A data policy file (YAML or JSON) of the tenavu contract 1.0: a company policy on the classpath or an application's own. Layers apply in order floor > packs > company (extends) > application > environment properties; a later layer overrides an earlier one, and no layer goes below the floor. Draft, 2026-12-02.",
   "type": "object",
-  "required": ["tenavu_policy"],
+  "required": [
+    "tenavu_policy"
+  ],
   "additionalProperties": false,
   "properties": {
-    "tenavu_policy": { "description": "Version of the policy format.", "const": 1 },
+    "tenavu_policy": {
+      "description": "Version of the policy format.",
+      "const": 1
+    },
     "extends": {
       "description": "Company policies to load first, by name, from the classpath at tenavu/policies/<name>.yaml (for example a jar the company publishes).",
       "type": "array",
-      "items": { "$ref": "#/$defs/name" },
+      "items": {
+        "$ref": "#/$defs/name"
+      },
       "uniqueItems": true
     },
     "packs": {
       "description": "Country packs to turn on, by name (uk ships with the logger; a company pack lives at tenavu/packs/<name>.yaml).",
       "type": "array",
-      "items": { "$ref": "#/$defs/name" },
+      "items": {
+        "$ref": "#/$defs/name"
+      },
       "uniqueItems": true
     },
     "mode": {
-      "description": "default: denied names, classes and detectors. strict: only fields in allow pass; every other value becomes [REDACTED]. The environment property tenavu.policy.mode overrides it.",
-      "enum": ["default", "strict"]
+      "description": "default: denied names, classes and detectors. strict: only fields in allow pass; a scalar that is not allowed becomes \"[REDACTED]\", an object or array is walked leaf by leaf, and the floor applies first. The environment property tenavu.policy.mode overrides it.",
+      "enum": [
+        "default",
+        "strict"
+      ]
     },
     "classes": {
       "description": "The action of each class. secret is always remove (floor) and cannot be set.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "pci": { "type": "object", "additionalProperties": false, "properties": { "action": { "enum": ["last4", "redact", "remove"] } } },
-        "personal": { "type": "object", "additionalProperties": false, "properties": { "action": { "enum": ["redact", "hash", "remove"] } } }
+        "pci": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "last4",
+                "redact",
+                "remove"
+              ]
+            }
+          }
+        },
+        "personal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "redact",
+                "hash",
+                "remove"
+              ]
+            }
+          }
+        }
       }
     },
     "fields": {
@@ -39,40 +75,139 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["class"],
-        "oneOf": [ { "required": ["name"] }, { "required": ["path"] } ],
+        "required": [
+          "class"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "path": { "type": "string", "pattern": "^(content|payload)(\\.([A-Za-z0-9_\\-]+|\\*)(\\[\\])?)+$" },
-          "class": { "enum": ["secret", "pci", "personal"] },
-          "action": { "enum": ["remove", "redact", "last4", "hash"] }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(content|payload)(\\.([A-Za-z0-9_\\-]+|\\*)(\\[\\])?)+$"
+          },
+          "class": {
+            "enum": [
+              "secret",
+              "pci",
+              "personal"
+            ]
+          },
+          "action": {
+            "enum": [
+              "remove",
+              "redact",
+              "last4",
+              "hash"
+            ]
+          }
         },
         "allOf": [
-          { "if": { "properties": { "class": { "const": "secret" } } }, "then": { "properties": { "action": { "const": "remove" } } } },
-          { "if": { "properties": { "class": { "const": "pci" } } }, "then": { "properties": { "action": { "enum": ["last4", "redact", "remove"] } } } },
-          { "if": { "properties": { "class": { "const": "personal" } } }, "then": { "properties": { "action": { "enum": ["redact", "hash", "remove"] } } } }
+          {
+            "if": {
+              "properties": {
+                "class": {
+                  "const": "secret"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "const": "remove"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "class": {
+                  "const": "pci"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "last4",
+                    "redact",
+                    "remove"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "class": {
+                  "const": "personal"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "redact",
+                    "hash",
+                    "remove"
+                  ]
+                }
+              }
+            }
+          }
         ]
       }
     },
     "allow": {
-      "description": "Field names or paths that pass. In strict mode, the only ones that pass. In default mode, exempt from name rules and non-floor detectors. Never exempt from the floor.",
+      "description": "Field names or paths that pass. In strict mode, the only ones that pass. In default mode, exempt from name rules, path rules and non-floor detectors. Never exempt from the floor.",
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
       "uniqueItems": true
     },
     "detectors": {
-      "description": "Turn the neutral detectors off or on (they are on in default mode). The floor detectors (pan, jwt, bearer, basic_auth, pem_private_key) cannot be listed.",
+      "description": "Turn the neutral detectors off or on (they are on in default mode). The floor detectors (pan, jwt, bearer, basic, pem_private_key) cannot be listed.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "email": { "type": "boolean" },
-        "iban": { "type": "boolean" },
-        "phone_e164": { "type": "boolean" },
-        "ip_address": { "type": "boolean" }
+        "email": {
+          "type": "boolean"
+        },
+        "iban": {
+          "type": "boolean"
+        },
+        "phone_e164": {
+          "type": "boolean"
+        },
+        "ip_address": {
+          "type": "boolean"
+        }
       }
     }
   },
   "$defs": {
-    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    }
   }
 }

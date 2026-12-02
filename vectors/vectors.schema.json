@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tenavu:schema:vectors:1.0",
+  "title": "tenavu conformance vector file",
+  "description": "The shape of a file under vectors/. Every connector loads the files of the contract version it implements and checks that its own output equals each case's expected value.",
+  "type": "object",
+  "required": [
+    "contract",
+    "kind",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "description": "Major.minor of the contract the vectors belong to.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "kind": {
+      "enum": [
+        "masking",
+        "errors"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/maskingCase"
+          },
+          {
+            "$ref": "#/$defs/errorCase"
+          }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "masking"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/$defs/maskingCase"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "errors"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/$defs/errorCase"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "maskingCase": {
+      "type": "object",
+      "required": [
+        "id",
+        "description",
+        "input",
+        "expected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string"
+        },
+        "policy": {
+          "description": "The application policy, validated by policy.schema.json (scripts/check.py does it). Absent means no application policy.",
+          "type": "object"
+        },
+        "policies": {
+          "description": "Company policies available to extends, by name.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "packs": {
+          "description": "Country packs turned on, as policy.packs would.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "uniqueItems": true
+        },
+        "environment": {
+          "description": "Environment properties.",
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "tenavu.policy.mode",
+              "tenavu.policy.hash_key",
+              "tenavu.payload.enabled"
+            ]
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          }
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "content": {},
+            "payload": {}
+          }
+        },
+        "expected": {
+          "type": "object",
+          "required": [
+            "masked_fields"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "description": "Expected content after masking; absent when the input had none."
+            },
+            "payload": {
+              "description": "Expected payload after masking; absent when the input had none."
+            },
+            "masked_fields": {
+              "description": "The paths recorded in tenavu.masked_fields. Order is not significant.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(content|payload)(\\.[^.\\[\\]]+|\\[\\])*$"
+              },
+              "uniqueItems": true,
+              "maxItems": 50
+            }
+          }
+        }
+      }
+    },
+    "errorCase": {
+      "type": "object",
+      "required": [
+        "id",
+        "description",
+        "scenario",
+        "input",
+        "expected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string"
+        },
+        "scenario": {
+          "description": "Documentation only: an implementation decides from the input alone (a response_status makes it an error from a called system).",
+          "enum": [
+            "own",
+            "called"
+          ]
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type_base": {
+              "type": "string"
+            },
+            "trusted_type_bases": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "[/:]$"
+              },
+              "description": "Each base ends in / or :."
+            },
+            "application_table": {
+              "description": "Application rows by Mule error type, exact or *:IDENTIFIER.",
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^([A-Z][A-Z0-9_-]*|\\*):[A-Z][A-Z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "slug"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 599,
+                    "not": {
+                      "const": 408
+                    }
+                  },
+                  "slug": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error_type": {
+              "description": "The Mule error type. Absent when matching is on the response status alone.",
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$"
+            },
+            "response_status": {
+              "description": "Status of the response of the called system, when there is one.",
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            },
+            "response_headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "response_problem": {
+              "description": "The problem+json body of the response, when it is one.",
+              "type": "object"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "error_type"
+              ]
+            },
+            {
+              "required": [
+                "response_status"
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "type": "object",
+          "required": [
+            "status",
+            "slug"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599,
+              "not": {
+                "const": 408
+              }
+            },
+            "slug": {
+              "$ref": "#/$defs/id",
+              "description": "The slug of the table row that decided the status. When body_from_below is true, type comes from the lower problem and is not base + slug."
+            },
+            "type": {
+              "description": "The full type of the problem. Absent when the case does not check it.",
+              "type": "string"
+            },
+            "retry_after": {
+              "type": "string"
+            },
+            "body_from_below": {
+              "description": "true when type, title, detail and errors come from the lower problem.",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -66,7 +66,7 @@
             "minLength": 1
           },
           "checksum": {
-            "description": "A generic checksum from the core, run on the digits of the match; a match that fails it is left alone.",
+            "description": "A core checksum, defined in docs/contract.md: luhn and mod11 run on the digits of the match, mod97 is the IBAN check on the whole match. A match that fails it is left alone.",
             "type": "object",
             "additionalProperties": false,
             "required": [
