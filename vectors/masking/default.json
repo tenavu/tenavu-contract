@@ -657,6 +657,40 @@
           "msg": "mail [REDACTED] sent"
         }
       }
+    },
+    {
+      "id": "default-iban-before-pan",
+      "description": "An IBAN whose digits pass Luhn is redacted as an IBAN, not shown as a PAN.",
+      "input": {
+        "content": {
+          "acct": "GB08WEST12345698765406"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.acct"
+        ],
+        "content": {
+          "acct": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-phone-before-pan",
+      "description": "A phone number whose digits pass Luhn is redacted as a phone number.",
+      "input": {
+        "content": {
+          "tel": "+8613800138002"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.tel"
+        ],
+        "content": {
+          "tel": "[REDACTED]"
+        }
+      }
     }
   ]
 }

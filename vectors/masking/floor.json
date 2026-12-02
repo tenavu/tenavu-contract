@@ -480,6 +480,40 @@
           "hdr": "Basic [REDACTED]"
         }
       }
+    },
+    {
+      "id": "floor-pan-run-with-chance-prefix",
+      "description": "A group before the PAN can make a shorter candidate pass Luhn by chance; the span still covers the whole PAN.",
+      "input": {
+        "content": {
+          "msg": "paid 2000 5555 5555 5555 4444"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "paid ****************4444"
+        }
+      }
+    },
+    {
+      "id": "floor-bearer-nbsp",
+      "description": "A no-break space (U+00A0) after Bearer is part of the pattern.",
+      "input": {
+        "content": {
+          "hdr": "Authorization: Bearer abcdefghijk"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.hdr"
+        ],
+        "content": {
+          "hdr": "Authorization: [REDACTED]"
+        }
+      }
     }
   ]
 }

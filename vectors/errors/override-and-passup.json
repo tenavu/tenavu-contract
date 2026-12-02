@@ -216,6 +216,27 @@
         "status": 502,
         "slug": "timeout-exact"
       }
+    },
+    {
+      "id": "override-type-row-with-status",
+      "description": "An application row keyed by type applies whatever the response status.",
+      "scenario": "called",
+      "config": {
+        "application_table": {
+          "HTTP:NOT_FOUND": {
+            "status": 410,
+            "slug": "gone"
+          }
+        }
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404
+      },
+      "expected": {
+        "status": 410,
+        "slug": "gone"
+      }
     }
   ]
 }

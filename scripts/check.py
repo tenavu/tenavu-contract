@@ -46,7 +46,10 @@ for f in sorted((root / "packs").glob("*.yaml")):
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}
 
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
-V.check_schema(vs)
+try:
+    V.check_schema(vs)
+except Exception as e:  # noqa: BLE001
+    fail(f"vectors.schema.json: {e}")
 ids, total = set(), 0
 for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
     d = json.loads(Path(f).read_text())
@@ -70,12 +73,15 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                 for name in pol.get("extends", []):
                     if name not in pols:
                         fail(f"{c['id']}: policies.{pn} extends unknown {name}")
-            used = set((c.get("policy") or {}).get("extends", []))
-            for pn in list(used):
-                used |= set(pols.get(pn, {}).get("extends", []))
+            used, todo = set(), list((c.get("policy") or {}).get("extends", []))
+            while todo:
+                n = todo.pop()
+                if n not in used:
+                    used.add(n)
+                    todo += pols.get(n, {}).get("extends", [])
             for pn in set(pols) - used:
                 fail(f"{c['id']}: policies.{pn} is never extended")
-            for pk in list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]:
+            for pk in list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]:
                 if pk not in known_packs:
                     fail(f"{c['id']}: unknown pack {pk}")
             if "payload" in c["expected"] and "payload" not in c["input"]:

@@ -78,23 +78,25 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Neutral detectors**, on in `default` mode and switchable by policy: `email`, `iban`, `phone_e164` and `ip_address` (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Detectors.** The core has exactly these detectors. Patterns are Java regular expressions written with ASCII classes and look-arounds only (no `\b`, `\s` or `\d`, whose meaning changes with the JDK), matched anywhere in a string value. A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default, and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text. A JSON integer is tested as its decimal string, so a PAN held as a number is found (and a masked number becomes a string).
+**Detectors.** The core has exactly these detectors. Patterns are Java regular expressions written with ASCII classes and look-arounds only (no `\b`, `\w` or `\d`, whose meaning changes with the JDK; `[\s\S]` is used only to mean any character; `\u00A0` is the one non-ASCII character, written as an escape), matched anywhere in a string value. Every repetition in a pattern, a pack's included, is bounded or over a single character class, so that no input makes the matcher recurse deeply; a value whose masking fails for any reason becomes `"[REDACTED]"`. In the table below, a `|` inside a pattern is written `\|` only because Markdown needs it; the pattern itself has a plain `|`. A match is replaced, not the whole string: a `secret` detector with `[REDACTED]`; a `pci` detector with the class action, where `last4` (the default, and the most a PAN may reveal) writes one `*` for every digit but the last four and drops the separators, and `redact` or `remove` write `[REDACTED]`; a `personal` detector follows the class action, where `remove` writes `[REDACTED]` and `hash` hashes the matched text. A JSON integer is tested as its decimal string, so a PAN held as a number is found (and a masked number becomes a string).
 
 | Detector | Class | Floor | Pattern | Check |
 |---|---|---|---|---|
 | `jwt` | secret | yes | `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*` | |
-| `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer[ \t ]+[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
-| `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic[ \t ]+[A-Za-z0-9+/=]{8,}` | the match includes the word |
+| `bearer` | secret | yes | `(?i)(?<![A-Za-z0-9_])Bearer[ \t\u00A0]+[A-Za-z0-9._~+/=-]{8,}` | the match includes the word |
+| `basic` | secret | yes | `(?i)(?<![A-Za-z0-9_])Basic[ \t\u00A0]+[A-Za-z0-9+/=]{8,}` | the match includes the word |
 | `pem_private_key` | secret | yes | `-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----\|[\s\S]*)` | a block with no END line is replaced up to the end of the string |
-| `pan` | pci | yes | a procedure, below | Luhn |
-| `email` | personal | no | `(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+` | |
 | `iban` | personal | no | `(?<![A-Za-z0-9_])[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}(?![A-Za-z0-9_])` | mod 97 |
 | `phone_e164` | personal | no | `\+[1-9][0-9]{7,14}(?![0-9])` | the leading `+` is required |
+| `pan` | pci | yes | a procedure, below | Luhn |
+| `email` | personal | no | `(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,254}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,126}` | |
 | `ip_address` | personal | no | IPv4 `(?<![0-9.])(?:(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})\.){3}(?:25[0-5]\|2[0-4][0-9]\|1?[0-9]{1,2})(?![0-9])`, or full-form IPv6 `(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}(?![0-9A-Fa-f:])` | compressed IPv6 is not detected in 1.0 |
 
-**The `pan` procedure.** Scan the string left to right. At each digit that is not preceded by a digit, build the candidates that start there: runs of 19, 18, … 13 digits, where a single space or hyphen may stand between two digits, that end at a digit not followed by a digit. Take the longest candidate whose digits pass Luhn, replace it, and continue after it; if none passes, go on to the next digit that is not preceded by a digit. (A pattern alone would take `4111111111111111 123` as one failing 19-digit run and leak the PAN; the procedure falls back to the 16 digits.)
+**Order inside the table.** `iban` and `phone_e164` run before `pan` because the digits of an IBAN or of a phone number can pass Luhn by chance and would otherwise be taken as a PAN (leaving the country code and the check digits visible).
 
-**Order.** Detectors run in the order of the table, then the detectors of the packs in the order of `packs`; each runs on the text the previous one left. So `Basic <jwt>` loses its token to `jwt` first, and `user@203.0.113.7` is one e-mail, not an address with a hidden IP.
+**The `pan` procedure.** Take a *run*: a maximal sequence of digits where a single space or hyphen may stand between two digits, starting at a digit that is not preceded by a digit. The candidates of a run are the pieces that start at a group of digits (a digit not preceded by a digit), end at a digit not followed by a digit, and hold 13 to 19 digits. If at least one candidate passes Luhn, replace the span from the start of the first passing candidate to the end of the last one: one `*` for every digit but the last four, separators dropped. A run with no passing candidate is left alone. (A pattern alone would take `4111111111111111 123` as one failing 19-digit run and leak the PAN; the candidates fall back to the 16 digits. And in `2000 5555 5555 5555 4444` a candidate that passes by chance, `2000 5555 5555 5555`, must not stop the scan short of the real PAN: the span covers both, which hides `2000` too, and the floor prefers hiding to reading.)
+
+**Order.** For one string value: the floor detectors and the detectors that come before `pan` in the table run first, then a name or path rule (which replaces the whole value, working on the text the floor left), otherwise the remaining detectors. Detectors run in the order of the table, then the detectors of the packs in the order of `packs`; each runs on the text the previous one left. So `Basic <jwt>` loses its token to `jwt` first, and `user@203.0.113.7` is one e-mail, not an address with a hidden IP.
 
 **The floor is pattern-based.** It catches the formats above, not every disguise: a PAN split by two spaces or by dots, a bearer token with characters outside the class. Where that matters, use `strict` mode. `Bearer` and `Basic` are case-insensitive, so ordinary prose such as `Basic membership` is replaced too: the floor prefers hiding to reading.
 
@@ -103,6 +105,10 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 A key is recorded in `tenavu.masked_fields` as it is written in the input, not normalised.
 
 The [conformance vectors](../vectors) pin all of this.
+
+**Which rule wins.** A path rule beats a name rule; a `fields` rule beats a pack's `names`; `allow` exempts a field from name rules, path rules and non-floor detectors, in `strict` mode too. A pack's detectors run in the order its pack first appears when the layers are walked in order.
+
+**Limits of the names.** A name is matched whole, after normalising: `newPassword`, `db_password` or `authToken` are not floor names and pass in `default` mode. Use `fields` or `strict` mode for them.
 
 **Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
 
@@ -120,7 +126,7 @@ The [conformance vectors](../vectors) pin all of this.
 4. Application policy.
 5. Environment properties: `tenavu.policy.mode`, `tenavu.payload.enabled` (default `false`) and `tenavu.policy.hash_key` (a secure property).
 
-**How layers combine.** Packs first, then each company policy named in `extends`, in order (a company policy may have its own `extends`, loaded before it; a cycle is an error), then the application policy. Per key: `mode`, each class under `classes` and each detector under `detectors` are replaced by the later layer; `fields` entries are keyed by their normalised `name` or their `path`, and a later entry with the same key replaces the earlier one; `allow` and `packs` are the union of all layers. Environment properties win over every file.
+**How layers combine.** Packs first, then each company policy named in `extends`, in order (a company policy may have its own `extends`, loaded before it; a cycle is an error), then the application policy. Per key: `mode`, each class under `classes` and each detector under `detectors` are replaced by the later layer; `fields` entries are keyed by their normalised `name` or their `path`, and a later entry with the same key replaces the earlier one; `allow` and `packs` are the union of all layers, in order of first appearance. Environment properties win over every file.
 
 ```yaml
 tenavu_policy: 1
@@ -176,7 +182,7 @@ Sort code, account number, postcode, driving licence and passport are matched by
 - **`correlationId`** always; **`errors[]`** (`detail` plus `pointer`, `parameter` or `header`) on validation 400s.
 - **Floor:** NEVER `error.description`, `error.detailedDescription`, a stack trace or the body of a called system, except a trusted-base problem passed up unchanged (below) ([section 5](https://www.rfc-editor.org/rfc/rfc9457#section-5)); status always 4xx or 5xx, and NEVER 408.
 
-**Slugs.** 400 `invalid-request`, 500 `internal`, 502 `upstream-error`, 503 `upstream-unavailable`, 504 `upstream-timeout`; any other status uses its RFC 9110 phrase in lowercase with hyphens (`not-found`, `conflict`, `unprocessable-content`).
+**Slugs.** 400 `invalid-request`, 500 `internal`, 502 `upstream-error`, 503 `upstream-unavailable`, 504 `upstream-timeout`; any other status uses its RFC 9110 phrase in lowercase with hyphens (`not-found`, `conflict`, `unprocessable-content`), and a 4xx with no phrase in RFC 9110 (for example 451, 499) uses `client-error`.
 
 **An error of the application itself** (the request that arrived):
 
