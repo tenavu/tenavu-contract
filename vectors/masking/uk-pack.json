@@ -1,0 +1,120 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: uk-pack.",
+  "cases": [
+    {
+      "id": "uk-nino-detected",
+      "description": "With the uk pack on, a National Insurance number in a value is replaced.",
+      "packs": [
+        "uk"
+      ],
+      "input": {
+        "content": {
+          "msg": "NI AB123456C on file"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "NI [REDACTED] on file"
+        }
+      }
+    },
+    {
+      "id": "uk-nino-without-pack",
+      "description": "Without the pack the same value stays (the core has nothing country-specific).",
+      "input": {
+        "content": {
+          "msg": "NI AB123456C on file"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "NI AB123456C on file"
+        }
+      }
+    },
+    {
+      "id": "uk-nino-invalid-prefix",
+      "description": "A prefix the NINO rules exclude (GB) is not a NINO.",
+      "packs": [
+        "uk"
+      ],
+      "input": {
+        "content": {
+          "msg": "code GB123456A"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "code GB123456A"
+        }
+      }
+    },
+    {
+      "id": "uk-nhs-valid-checksum",
+      "description": "A ten-digit number that passes the NHS mod 11 check is replaced.",
+      "packs": [
+        "uk"
+      ],
+      "input": {
+        "content": {
+          "msg": "NHS 9434765919"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "NHS [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "uk-nhs-invalid-checksum",
+      "description": "A ten-digit number that fails the check stays.",
+      "packs": [
+        "uk"
+      ],
+      "input": {
+        "content": {
+          "msg": "NHS 9434765918"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "NHS 9434765918"
+        }
+      }
+    },
+    {
+      "id": "uk-name-synonym",
+      "description": "A pack field name protects its value whatever it holds.",
+      "packs": [
+        "uk"
+      ],
+      "input": {
+        "content": {
+          "postcode": "SW1A 1AA",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.postcode"
+        ],
+        "content": {
+          "postcode": "[REDACTED]",
+          "orderId": "A-1"
+        }
+      }
+    }
+  ]
+}

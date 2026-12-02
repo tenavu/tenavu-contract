@@ -1,0 +1,93 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: strict.",
+  "cases": [
+    {
+      "id": "strict-allow-only",
+      "description": "In strict mode only fields in allow pass; every other value becomes [REDACTED].",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "orderId",
+          "status"
+        ]
+      },
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "status": "NEW",
+          "amount": 10,
+          "note": "hello"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.amount",
+          "content.note"
+        ],
+        "content": {
+          "orderId": "A-1",
+          "status": "NEW",
+          "amount": "[REDACTED]",
+          "note": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "strict-floor-still-removes",
+      "description": "In strict mode the floor still applies first: a secret is removed, not redacted.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "orderId"
+        ]
+      },
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "password": "p"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.password"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "strict-environment-overrides-mode",
+      "description": "The environment property tenavu.policy.mode overrides the policy file.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "default",
+        "allow": [
+          "orderId"
+        ]
+      },
+      "environment": {
+        "tenavu.policy.mode": "strict"
+      },
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "note": "hello"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "orderId": "A-1",
+          "note": "[REDACTED]"
+        }
+      }
+    }
+  ]
+}

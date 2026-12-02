@@ -78,7 +78,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Neutral detectors**, on in `default` mode and switchable by policy: e-mail, IBAN (mod 97), E.164 phone number, IP address (UK GDPR treats an IP as personal data); all class `personal`.
 
-**Modes:** `default` (names, classes and detectors) and `strict` (only what is in `allow` passes; the rest becomes `[REDACTED]`). In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
+**Modes:** `default` (names, classes and detectors) and `strict` (only what is in `allow` passes; the rest becomes `[REDACTED]`). In `strict` the floor still applies first: a secret is removed, not redacted. A detector of class `secret` replaces its match with `[REDACTED]`, a `pci` detector with asterisks and the last four digits, and a `personal` detector follows the class action. The [conformance vectors](../vectors) pin these details. In `default`, `allow` exempts a field from name rules and non-floor detectors (neutral and country pack); the floor always applies.
 
 **Layers**, in this order; a later layer overrides an earlier one and none goes below the floor:
 

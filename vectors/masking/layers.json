@@ -1,0 +1,80 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: layers.",
+  "cases": [
+    {
+      "id": "layers-app-overrides-company",
+      "description": "A later layer overrides an earlier one: the application's action wins over the company's.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-baseline"
+        ],
+        "fields": [
+          {
+            "name": "dateOfBirth",
+            "class": "personal",
+            "action": "remove"
+          }
+        ]
+      },
+      "policies": {
+        "acme-baseline": {
+          "tenavu_policy": 1,
+          "fields": [
+            {
+              "name": "dateOfBirth",
+              "class": "personal"
+            }
+          ]
+        }
+      },
+      "input": {
+        "content": {
+          "dateOfBirth": "1990-01-02"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.dateOfBirth"
+        ],
+        "content": {}
+      }
+    },
+    {
+      "id": "layers-company-applies",
+      "description": "A company policy loaded by extends protects its fields.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-baseline"
+        ]
+      },
+      "policies": {
+        "acme-baseline": {
+          "tenavu_policy": 1,
+          "fields": [
+            {
+              "name": "dateOfBirth",
+              "class": "personal"
+            }
+          ]
+        }
+      },
+      "input": {
+        "content": {
+          "dateOfBirth": "1990-01-02"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.dateOfBirth"
+        ],
+        "content": {
+          "dateOfBirth": "[REDACTED]"
+        }
+      }
+    }
+  ]
+}

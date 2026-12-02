@@ -1,0 +1,159 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: floor.",
+  "cases": [
+    {
+      "id": "floor-secret-names-removed",
+      "description": "Floor names are removed whatever the case, separators or the policy; the path stays in masked_fields.",
+      "input": {
+        "content": {
+          "orderId": "A-1",
+          "password": "p",
+          "clientSecret": "s",
+          "Client-Secret": "s2",
+          "client_secret": "s3",
+          "Authorization": "Bearer abc"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.password",
+          "content.clientSecret",
+          "content.Client-Secret",
+          "content.client_secret",
+          "content.Authorization"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "floor-allow-does-not-exempt-floor",
+      "description": "allow never exempts a field from the floor.",
+      "policy": {
+        "tenavu_policy": 1,
+        "allow": [
+          "password",
+          "orderId"
+        ]
+      },
+      "input": {
+        "content": {
+          "password": "p",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.password"
+        ],
+        "content": {
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "floor-detector-jwt",
+      "description": "A JWT inside free text is replaced; the rest of the string stays.",
+      "input": {
+        "content": {
+          "note": "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl sent"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "token [REDACTED] sent"
+        }
+      }
+    },
+    {
+      "id": "floor-detector-bearer",
+      "description": "A Bearer credential inside free text is replaced.",
+      "input": {
+        "content": {
+          "header": "Authorization failed for Bearer abcDEF123.xyz-9"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.header"
+        ],
+        "content": {
+          "header": "Authorization failed for [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-detector-pem",
+      "description": "A PEM private key block is replaced as a whole.",
+      "input": {
+        "content": {
+          "blob": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.blob"
+        ],
+        "content": {
+          "blob": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-in-text",
+      "description": "A PAN that passes Luhn shows at most its last four digits; the match is replaced by twelve asterisks and the last four.",
+      "input": {
+        "content": {
+          "msg": "card 4111111111111111 declined"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "card ************1111 declined"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-fails-luhn",
+      "description": "Sixteen digits that fail Luhn are not a PAN and stay.",
+      "input": {
+        "content": {
+          "msg": "ref 4111111111111112 queued"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "ref 4111111111111112 queued"
+        }
+      }
+    },
+    {
+      "id": "floor-cvv-removed",
+      "description": "cvv is a floor name.",
+      "input": {
+        "content": {
+          "cvv": "123",
+          "amount": 10
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.cvv"
+        ],
+        "content": {
+          "amount": 10
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "contract": "1.0",
+  "kind": "errors",
+  "description": "Application overrides, the default type base and the trusted pass-up of a lower problem.",
+  "cases": [
+    {
+      "id": "override-own-type",
+      "description": "An application adds a row for its own type.",
+      "scenario": "own",
+      "config": {
+        "application_table": {
+          "ORDERS:NOT_FOUND": {
+            "status": 404,
+            "slug": "order-not-found"
+          },
+          "*:TIMEOUT": {
+            "status": 503,
+            "slug": "slow-backend"
+          }
+        }
+      },
+      "input": {
+        "error_type": "ORDERS:NOT_FOUND"
+      },
+      "expected": {
+        "status": 404,
+        "slug": "order-not-found"
+      }
+    },
+    {
+      "id": "override-wildcard-beats-default-exact",
+      "description": "Lookup order: the application table (exact, then wildcard) comes before the default table, so an application wildcard beats a default exact row.",
+      "scenario": "called",
+      "config": {
+        "application_table": {
+          "ORDERS:NOT_FOUND": {
+            "status": 404,
+            "slug": "order-not-found"
+          },
+          "*:TIMEOUT": {
+            "status": 503,
+            "slug": "slow-backend"
+          }
+        }
+      },
+      "input": {
+        "error_type": "HTTP:TIMEOUT"
+      },
+      "expected": {
+        "status": 503,
+        "slug": "slow-backend"
+      }
+    },
+    {
+      "id": "passup-trusted-same-status",
+      "description": "A problem from a trusted base whose status the application returns unchanged passes up whole.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/",
+        "trusted_type_bases": [
+          "https://api.acme.com/problems/"
+        ]
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/order-not-found",
+          "title": "Order not found",
+          "detail": "Order A-1 does not exist",
+          "errors": []
+        }
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "type": "https://api.acme.com/problems/order-not-found",
+        "body_from_below": true
+      }
+    },
+    {
+      "id": "passup-trusted-status-changes",
+      "description": "When the status changes (401 becomes 500), nothing of the lower body passes up and the table's slug applies.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/",
+        "trusted_type_bases": [
+          "https://api.acme.com/problems/"
+        ]
+      },
+      "input": {
+        "error_type": "HTTP:UNAUTHORIZED",
+        "response_status": 401,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/unauthorized",
+          "title": "Order not found",
+          "detail": "Order A-1 does not exist",
+          "errors": []
+        }
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal",
+        "type": "https://api.acme.com/problems/internal",
+        "body_from_below": false
+      }
+    },
+    {
+      "id": "passup-default-trusted-list-is-empty",
+      "description": "With no trusted_type_bases configured, nothing from below passes up.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/"
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/order-not-found",
+          "title": "Order not found",
+          "detail": "Order A-1 does not exist",
+          "errors": []
+        }
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "type": "https://api.acme.com/problems/not-found",
+        "body_from_below": false
+      }
+    },
+    {
+      "id": "passup-untrusted-base",
+      "description": "A problem from a base that is not listed does not pass up.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/",
+        "trusted_type_bases": [
+          "https://api.acme.com/problems/"
+        ]
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "urn:tenavu:problem:not-found",
+          "title": "Order not found",
+          "detail": "Order A-1 does not exist",
+          "errors": []
+        }
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "type": "https://api.acme.com/problems/not-found",
+        "body_from_below": false
+      }
+    },
+    {
+      "id": "passup-lookalike-host",
+      "description": "A listed base ends in / so that https://api.acme.com/problems/ does not match a longer host.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/",
+        "trusted_type_bases": [
+          "https://api.acme.com/"
+        ]
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "https://api.acme.com.evil.net/problems/order-not-found",
+          "title": "Order not found",
+          "detail": "Order A-1 does not exist",
+          "errors": []
+        }
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "type": "https://api.acme.com/problems/not-found",
+        "body_from_below": false
+      }
+    },
+    {
+      "id": "default-type-base",
+      "description": "Without a configured type_base the type base is urn:tenavu:problem:.",
+      "scenario": "own",
+      "config": {},
+      "input": {
+        "error_type": "HTTP:TIMEOUT"
+      },
+      "expected": {
+        "status": 504,
+        "slug": "upstream-timeout",
+        "type": "urn:tenavu:problem:upstream-timeout"
+      }
+    }
+  ]
+}
