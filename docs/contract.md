@@ -156,7 +156,7 @@ Sort code, account number, postcode, driving licence and passport are matched by
 
 | What came from below | The application returns | Why |
 |---|---|---|
-| 4xx (`HTTP:BAD_REQUEST`, `HTTP:NOT_FOUND`, 409, 422…) | the same status | in an API-led chain a 4xx from below is almost always the client's intent |
+| 4xx (`HTTP:BAD_REQUEST`, `HTTP:NOT_FOUND`, 409, 422…), except 408 | the same status; a 408 from below becomes 504 `upstream-timeout` (NEVER 408) | in an API-led chain a 4xx from below is almost always the client's intent |
 | 401, 403, 407 (`HTTP:UNAUTHORIZED`, `HTTP:FORBIDDEN`) | 500 `internal` | the application's own credential failed; passed up, the client would renew its own token in a loop |
 | 429 (`HTTP:TOO_MANY_REQUESTS`) | 503 `upstream-unavailable`, with `Retry-After` when present | |
 | 500, 501, 502 (`HTTP:INTERNAL_SERVER_ERROR`, `HTTP:BAD_GATEWAY`) | 502 `upstream-error` | a 500 from the application becomes its own bug; a 502, a failure below it |
@@ -164,7 +164,9 @@ Sort code, account number, postcode, driving licence and passport are matched by
 | no response: `*:TIMEOUT` | **504** `upstream-timeout` | [RFC 9110 15.6.5](https://www.rfc-editor.org/rfc/rfc9110.html#status.504); NEVER 408, which is a slow client ([15.5.9](https://www.rfc-editor.org/rfc/rfc9110.html#status.408)) |
 | no response: `*:CONNECTIVITY`, `*:RETRY_EXHAUSTED` | **503** `upstream-unavailable` | |
 
-Passing the status up is not passing the body up: the body is always the application's own Problem Details. When the responder is another tenavu API (`problem+json` with the same `type` base), its `type`, `title`, `detail` and `errors` pass up whole; the status follows the table.
+Rows match on the status of the response when there is one (`error.errorMessage.attributes.statusCode`), otherwise on the Mule error type; an error with no response and no row (the 3xx types, `HTTP:PARSING`, `HTTP:SECURITY`) falls to `ANY`.
+
+Passing the status up is not passing the body up: the body is always the application's own Problem Details. The one exception is a problem from a trusted base: when the response is `problem+json` whose `type` starts with one of the bases in `tenavu.errors.trusted_type_bases` (empty by default, so nothing passes up unless the company lists its own bases), and the status the application returns is the same status the response carried, its `type`, `title`, `detail` and `errors` pass up whole. When the status changes (a 401 from below becomes 500), the table's slug and title apply and nothing of the lower body passes up.
 
 **Lookup order:** application table (exact type, then `*:IDENTIFIER`), default table (exact type, then `*:IDENTIFIER`), `ANY`. An application may change status, slug, `title` and `detail` of any row and add rows for its own types (`ORDERS:NOT_FOUND` → 404); the floor does not change.
 
@@ -193,6 +195,7 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 }
 ```
 
+- Required: `tenavu.audit.client.id`, `tenavu.audit.action`, `tenavu.audit.resource.type` and `tenavu.outcome`; optional: `tenavu.audit.resource.id` and `user.id`. When no client is identified (for example a `denied` before authentication), `tenavu.audit.client.id` is the reserved value `anonymous`.
 - Actor: the client application (`tenavu.audit.client.id`); `user.id` only when the token carries an end user. The `client_secret` NEVER appears (floor).
 - `user.id` is class `personal`; the audit policy may release it explicitly.
 - `tenavu.outcome`: `success`, `failure` or `denied`. Goes through the `tenavu.audit` logger.
