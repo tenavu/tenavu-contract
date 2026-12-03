@@ -1,0 +1,16 @@
+# Keeps the actions pinned by commit SHA moving: one grouped pull request a week, with
+# releases at least seven days old. Security updates do not wait for the cooldown.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - "*"
