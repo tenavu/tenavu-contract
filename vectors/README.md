@@ -9,7 +9,7 @@ Language-neutral JSON cases that every tenavu connector runs in its own tests. A
 | [`masking/strict.json`](masking/strict.json) | Strict mode, the floor first, the environment overriding the mode |
 | [`masking/layers.json`](masking/layers.json) | Company policy by `extends` and the application overriding it |
 | [`masking/uk-pack.json`](masking/uk-pack.json) | The `uk` pack: NINO, NHS number with its checksum, name synonyms |
-| [`masking/attributes.json`](masking/attributes.json) | Top-level attributes: only the exact envelope keys pass whole, `service.token` and other `service.` or `severity_` keys are masked |
+| [`masking/attributes.json`](masking/attributes.json) | Top-level attributes: only the exact envelope keys pass whole, `service.token` and other `service.` or `severity_` keys go through the floor and the detectors |
 | [`packs/company.json`](packs/company.json) | Loading a company pack: field names only, no `detectors`, a name with a hyphen |
 | [`errors/default-table.json`](errors/default-table.json) | The default error table for the application's own errors and for errors from a called system |
 | [`errors/override-and-passup.json`](errors/override-and-passup.json) | Application rows and lookup order, the default type base, the trusted pass-up of a lower problem |

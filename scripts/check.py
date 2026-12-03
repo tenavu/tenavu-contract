@@ -94,5 +94,9 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
             for section in ("payload", "attributes"):
                 if section in c["expected"] and section not in c["input"]:
                     fail(f"{c['id']}: expected.{section} without input.{section}")
+            # A masked path starts at content or payload, or is the key of an input attribute.
+            for path in c["expected"]["masked_fields"]:
+                if not re.match(r"(content|payload)($|\.|\[)", path) and path not in c["input"].get("attributes", {}):
+                    fail(f"{c['id']}: masked path {path} is not in the input")
 print(f"{total} vector cases, {len(schemas)} schemas, {len(docs)} examples:", "ok" if not bad else f"{bad} problem(s)")
 sys.exit(1 if bad else 0)
