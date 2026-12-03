@@ -60,7 +60,7 @@
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"
     },
     "service.name": {
-      "description": "The Mule application name. Resource attribute.",
+      "description": "The Mule application name, from the property app.name. Resource attribute.",
       "type": "string",
       "minLength": 1
     },
