@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:pack:1.0",
-  "title": "tenavu country pack",
-  "description": "A country pack of the tenavu contract 1.0: declarative, no code. Field-name synonyms per class and value detectors (a regular expression plus, optionally, one of the core's generic checksums). uk is the first pack; br is a contribution pack. Draft, 2026-12-02.",
+  "title": "tenavu pack",
+  "description": "A pack of the tenavu contract 1.0: declarative, no code. Field-name synonyms per class and, in a pack that ships with tenavu only, value detectors (a regular expression plus, optionally, one of the core's generic checksums). A name with a hyphen is a company pack: names only, no detectors. uk is the first shipped pack. Draft, 2026-12-02.",
   "type": "object",
   "required": [
     "tenavu_pack",
@@ -38,6 +38,7 @@
       }
     },
     "detectors": {
+      "description": "Shipped packs only.",
       "type": "array",
       "items": {
         "type": "object",
@@ -130,6 +131,26 @@
       }
     }
   },
+  "allOf": [
+    {
+      "description": "A company pack (its name has a hyphen) lists field names only.",
+      "if": {
+        "properties": {
+          "name": {
+            "pattern": "-"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "then": {
+        "properties": {
+          "detectors": false
+        }
+      }
+    }
+  ],
   "$defs": {
     "names": {
       "type": "array",

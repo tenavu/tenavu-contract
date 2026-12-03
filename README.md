@@ -6,7 +6,7 @@ The common contract of the **tenavu** family of open-source Mule 4 connectors (`
 |---|---|---|
 | Log event | [`schemas/log-event.schema.json`](schemas/log-event.schema.json) | `tenavu-log`, `tenavu-errors`, `tenavu-audit` |
 | Data policy | [`schemas/policy.schema.json`](schemas/policy.schema.json) | `tenavu-log` |
-| Country pack | [`schemas/pack.schema.json`](schemas/pack.schema.json) | `tenavu-log` |
+| Pack (country or company) | [`schemas/pack.schema.json`](schemas/pack.schema.json) | `tenavu-log` |
 | Error body (RFC 9457 Problem Details) | [`schemas/problem.schema.json`](schemas/problem.schema.json) | `tenavu-errors` |
 | Conformance vectors | [`vectors/`](vectors) | every connector, in its own tests |
 

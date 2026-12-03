@@ -9,20 +9,24 @@ Language-neutral JSON cases that every tenavu connector runs in its own tests. A
 | [`masking/strict.json`](masking/strict.json) | Strict mode, the floor first, the environment overriding the mode |
 | [`masking/layers.json`](masking/layers.json) | Company policy by `extends` and the application overriding it |
 | [`masking/uk-pack.json`](masking/uk-pack.json) | The `uk` pack: NINO, NHS number with its checksum, name synonyms |
+| [`masking/attributes.json`](masking/attributes.json) | Top-level attributes: only the exact envelope keys pass whole, `service.token` and other `service.` or `severity_` keys go through the floor and the detectors |
+| [`packs/company.json`](packs/company.json) | Loading a company pack: field names only, no `detectors`, a name with a hyphen |
 | [`errors/default-table.json`](errors/default-table.json) | The default error table for the application's own errors and for errors from a called system |
 | [`errors/override-and-passup.json`](errors/override-and-passup.json) | Application rows and lookup order, the default type base, the trusted pass-up of a lower problem |
 
 ## Reading a case
 
-**Masking.** `input` has `content` and/or `payload`; the optional `policy`, `policies` (company policies by name, for `extends`), `packs` (the packs a policy turns on) and `environment` set up the layers. `expected` has the masked `content` and/or `payload` and the `masked_fields` paths; the order of the paths is not significant, and a key is recorded as written in the input. `[REDACTED]` is literally that text. `hash` is `hmac:` plus the lowercase hex of the first 16 bytes of HMAC-SHA256, the key and the value taken as UTF-8.
+**Masking.** `input` has `content`, `payload` and/or `attributes` (top-level attributes of the event); the optional `policy`, `policies` (company policies by name, for `extends`), `packs` (the packs a policy turns on) and `environment` set up the layers. `expected` has the masked `content`, `payload` and/or `attributes` and the `masked_fields` paths; the order of the paths is not significant, and a key is recorded as written in the input. `[REDACTED]` is literally that text. `hash` is `hmac:` plus the lowercase hex of the first 16 bytes of HMAC-SHA256, the key and the value taken as UTF-8.
 
-The vectors test masking only. Whether `tenavu.payload` appears at all (the severity and `tenavu.payload.enabled`), truncation and where the event is written are the connector's own tests, against `schemas/log-event.schema.json`. Masking of `body`, `exception.message`, `user.id` and top-level attributes has no vector yet.
+The vectors test masking only. Whether `tenavu.payload` appears at all (the severity and `tenavu.payload.enabled`), truncation and where the event is written are the connector's own tests, against `schemas/log-event.schema.json`. Masking of top-level attributes has vectors only for which keys pass whole; the rest of the rules outside `content` and `payload` (`body`, `exception.message`, `user.id`, array attributes, attribute keys) has no vector yet.
+
+**Packs.** `pack` is a company pack found at `tenavu/packs/<name>.yaml`, where `<name>` is its `name`, and listed in `packs`. `expected.loads` false means the deployment stops.
 
 **Errors.** `scenario` is documentation only: an implementation decides from the input alone, and a `response_status` makes it an error from a called system. Rows match on `response_status` when there is one, otherwise on `error_type`; a case with no `error_type` is decided by the status alone. `expected.status` and `expected.slug` are always checked, where `slug` is the slug of the table row that decided the status; `type`, `retry_after` and `body_from_below` only when present. When `body_from_below` is true the `type` comes from the lower problem and is not base + slug. `config` sets `type_base` (default `urn:tenavu:problem:`), `trusted_type_bases` and `application_table`.
 
 ## The rules live in the contract
 
-Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md) or in a pack file under [`packs/`](../packs), in the data policy section (the detector patterns, `last4`, strict mode, `allow`) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
+Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md) or in a pack file under [`packs/`](../packs), in the data policy section (the detector patterns, `last4`, strict mode, `allow`, packs) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
 
 ## Checking the vectors
 
@@ -30,4 +34,4 @@ Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract
 uv run --with jsonschema --with pyyaml python scripts/check.py
 ```
 
-It validates the schemas, the examples in the documentation, every vector file against `vectors.schema.json`, every embedded policy against `schemas/policy.schema.json`, and checks that case ids are unique. It does not run a connector: that is each connector's job.
+It validates the schemas, the examples in the documentation, every vector file against `vectors.schema.json`, every embedded policy against `schemas/policy.schema.json`, each pack case against `schemas/pack.schema.json` and the hyphen rule, and checks that case ids are unique. It does not run a connector: that is each connector's job.
