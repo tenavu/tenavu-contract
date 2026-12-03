@@ -99,6 +99,11 @@
         "EXCEPTION"
       ]
     },
+    "tenavu.duration_ms": {
+      "description": "Whole milliseconds the connector measured around an outbound call, on the AFTER_REQUEST event.",
+      "type": "integer",
+      "minimum": 0
+    },
     "tenavu.masked_fields": {
       "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
       "type": "array",

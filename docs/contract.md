@@ -41,6 +41,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `tenavu.contract.version` | yes | Attributes | `"1.0"` (major.minor) |
 | `tenavu.correlation_id` | yes | Attributes | Mule's `correlationId` |
 | `tenavu.flow.name`, `tenavu.trace_point` | no | Attributes | trace points: `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
+| `tenavu.duration_ms` | no | Attributes | whole milliseconds the connector measured around an outbound call, on the event written when the call ends (`AFTER_REQUEST`); NEVER taken from a caller |
 | `tenavu.masked_fields` | when masked | Attributes | paths (starting at `content` or `payload`, or `body`, `exception.message`, `user.id`, or the key of a masked top-level attribute; a key outside letters, digits, `_` and `-` is recorded as its parent path), NEVER values; `[]` stands for any array index; at most 50 |
 | `tenavu.truncated` | when cut | Attributes | see size |
 | `tenavu.content` | no | Attributes | what the application chose to log, masked |
