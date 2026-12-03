@@ -75,6 +75,200 @@
           "dateOfBirth": "[REDACTED]"
         }
       }
+    },
+    {
+      "id": "layers-chain-extends",
+      "description": "A company policy's own extends loads before it, so it overrides what it extends.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-team"
+        ]
+      },
+      "policies": {
+        "acme-team": {
+          "tenavu_policy": 1,
+          "extends": [
+            "acme-base"
+          ],
+          "fields": [
+            {
+              "name": "a",
+              "class": "personal",
+              "action": "remove"
+            }
+          ]
+        },
+        "acme-base": {
+          "tenavu_policy": 1,
+          "fields": [
+            {
+              "name": "a",
+              "class": "personal"
+            },
+            {
+              "name": "b",
+              "class": "personal"
+            }
+          ]
+        }
+      },
+      "input": {
+        "content": {
+          "a": "1",
+          "b": "2"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.a",
+          "content.b"
+        ],
+        "content": {
+          "b": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "layers-allow-union",
+      "description": "allow is a union over the layers: a company allow exempts the application's own rule.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-base"
+        ],
+        "fields": [
+          {
+            "name": "dateOfBirth",
+            "class": "personal"
+          }
+        ]
+      },
+      "policies": {
+        "acme-base": {
+          "tenavu_policy": 1,
+          "allow": [
+            "customer"
+          ]
+        }
+      },
+      "input": {
+        "content": {
+          "customer": {
+            "dateOfBirth": "1990-01-02"
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "customer": {
+            "dateOfBirth": "1990-01-02"
+          }
+        }
+      }
+    },
+    {
+      "id": "layers-detector-replaced",
+      "description": "A later layer replaces a detector switch.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-base"
+        ],
+        "detectors": {
+          "email": true
+        }
+      },
+      "policies": {
+        "acme-base": {
+          "tenavu_policy": 1,
+          "detectors": {
+            "email": false
+          }
+        }
+      },
+      "input": {
+        "content": {
+          "msg": "write to alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "write to [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "layers-company-pack-names",
+      "description": "A listed company pack's names protect their fields.",
+      "company_packs": {
+        "acme-uk": {
+          "tenavu_pack": 1,
+          "name": "acme-uk",
+          "names": {
+            "personal": [
+              "staffNumber"
+            ],
+            "pci": [
+              "memberCard"
+            ]
+          }
+        }
+      },
+      "packs": [
+        "acme-uk"
+      ],
+      "input": {
+        "content": {
+          "staffNumber": "AC123456",
+          "memberCard": "ABCD1234",
+          "orderId": "A-1"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.staffNumber",
+          "content.memberCard"
+        ],
+        "content": {
+          "staffNumber": "[REDACTED]",
+          "memberCard": "****1234",
+          "orderId": "A-1"
+        }
+      }
+    },
+    {
+      "id": "layers-company-detector-off",
+      "description": "A company's detector switch holds when no later layer sets it.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-base"
+        ]
+      },
+      "policies": {
+        "acme-base": {
+          "tenavu_policy": 1,
+          "detectors": {
+            "email": false
+          }
+        }
+      },
+      "input": {
+        "content": {
+          "msg": "write to alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "write to alice@example.com"
+        }
+      }
     }
   ]
 }

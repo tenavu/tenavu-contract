@@ -47,6 +47,75 @@ for f in sorted((root / "packs").glob("*.yaml")):
         fail("the pack shown in docs/contract.md differs from packs/uk.yaml")
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}
 
+# Every pattern of the detector table and of the shipped packs compiles. Python's engine is close to
+# Java's for these ASCII patterns, not identical: a connector still compiles them itself.
+table = re.search(r"^\| Detector \|.*?\n\n", (root / "docs" / "contract.md").read_text(), re.S | re.M).group(0)
+patterns = {}
+for row in table.strip().splitlines()[2:]:
+    cells = re.split(r"(?<!\\)\|", row)
+    for n, p in enumerate(re.findall(r"`([^`]+)`", cells[4])):
+        patterns[f"{cells[1].strip(' `')}[{n}]"] = p.replace("\\|", "|")
+for f in sorted((root / "packs").glob("*.yaml")):
+    for det in yaml.safe_load(f.read_text()).get("detectors", []):
+        patterns[det["id"]] = det["regex"]
+compiled = {}
+for name, p in patterns.items():
+    try:
+        compiled[name] = re.compile(p)
+    except re.error as e:
+        fail(f"pattern {name}: {e}")
+
+# No expected output of a vector may still hold something the floor removes or replaces.
+floor_names_text = re.search(r"Floor names: (.*?)\. Floor detectors", (root / "docs" / "contract.md").read_text()).group(1)
+
+
+def norm(name):
+    return re.sub(r"[_.\-]", "", name).lower()
+
+
+floor_names = {norm(n) for n in re.findall(r"`([^`]+)`", floor_names_text)}
+floor_patterns = [p for n, p in compiled.items() if n.split("[")[0] in ("jwt", "bearer", "basic", "pem_private_key")]
+pass_text = re.search(r"every other top-level attribute, whoever fills it, except (.*?)\. These are exact keys", (root / "docs" / "contract.md").read_text()).group(1)
+pass_whole = set(re.findall(r"`([^`]+)`", pass_text))
+
+
+def luhn(digits):
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        n = int(ch) * (2 if i % 2 else 1)
+        total += n - 9 if n > 9 else n
+    return total % 10 == 0
+
+
+def holds_pan(text):
+    for run in re.finditer(r"[0-9](?:[ -]?[0-9])*", text):
+        groups = re.findall(r"[0-9]+", run.group(0))
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups) + 1):
+                digits = "".join(groups[i:j])
+                if 13 <= len(digits) <= 19 and luhn(digits):
+                    return True
+    return False
+
+
+def leaks(value, where):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if norm(k) in floor_names:
+                yield f"{where}.{k}: floor name"
+            yield from leaks(k, f"{where} key")
+            yield from leaks(v, f"{where}.{k}")
+    elif isinstance(value, list):
+        for v in value:
+            yield from leaks(v, f"{where}[]")
+    elif isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        text = str(value)
+        if holds_pan(text) or any(p.search(text) for p in floor_patterns):
+            yield f"{where}: floor pattern"
+
+
+masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
+
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
 try:
     V.check_schema(vs)
@@ -88,8 +157,17 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                     todo += pols.get(n, {}).get("extends", [])
             for pn in set(pols) - used:
                 fail(f"{c['id']}: policies.{pn} is never extended")
-            for pk in list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]:
-                if pk not in known_packs:
+            company = c.get("company_packs", {})
+            for name, pk in company.items():
+                for e in V(schemas["pack"]).iter_errors(pk):
+                    fail(f"{c['id']}: company pack {name}: {e.message[:120]}")
+                if pk.get("name") != name:
+                    fail(f"{c['id']}: company pack {name} has another name")
+            listed = list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]
+            for name in set(company) - set(listed):
+                fail(f"{c['id']}: company pack {name} is never listed")
+            for pk in listed:
+                if pk not in known_packs and pk not in company:
                     fail(f"{c['id']}: unknown pack {pk}")
             for section in ("payload", "attributes"):
                 if section in c["expected"] and section not in c["input"]:
@@ -98,5 +176,17 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
             for path in c["expected"]["masked_fields"]:
                 if not re.match(r"(content|payload)($|\.|\[)", path) and path not in c["input"].get("attributes", {}):
                     fail(f"{c['id']}: masked path {path} is not in the input")
+            for e in masked_paths.iter_errors(c["expected"]["masked_fields"]):
+                fail(f"{c['id']}: masked_fields does not fit the event schema: {e.message[:120]}")
+            for section in ("content", "payload"):
+                for leak in leaks(c["expected"].get(section), section):
+                    fail(f"{c['id']}: expected output still holds {leak}")
+            for key, value in c["expected"].get("attributes", {}).items():
+                if key in pass_whole:
+                    continue
+                if norm(key) in floor_names or norm(key.rsplit(".", 1)[-1]) in floor_names:
+                    fail(f"{c['id']}: expected attribute {key} has a floor name")
+                for leak in [*leaks(key, f"{key} key"), *leaks(value, key)]:
+                    fail(f"{c['id']}: expected output still holds {leak}")
 print(f"{total} vector cases, {len(schemas)} schemas, {len(docs)} examples:", "ok" if not bad else f"{bad} problem(s)")
 sys.exit(1 if bad else 0)
