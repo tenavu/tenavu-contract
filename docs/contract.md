@@ -50,7 +50,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Application identity.** `service.name` is the Mule application name (the property `app.name`). The other two come from environment properties. `deployment.environment.name` is `tenavu.environment.name`: a connector MUST stop the deployment, naming the property, when it is absent or empty, and NEVER writes a placeholder. `service.version` is `tenavu.service.version`: it is left out when that property is absent or empty, and NEVER written empty.
 
-**Outbound calls.** A connector that wraps an outbound call writes a `BEFORE_REQUEST` event before it and an `AFTER_REQUEST` event when it ends, also when it fails; the failed one carries `error.type`. `tenavu.duration_ms` MUST appear only on the `AFTER_REQUEST` event of such a connector and is NEVER taken from a caller.
+**Outbound calls.** A connector that wraps an outbound call MUST write `tenavu.duration_ms` on the `AFTER_REQUEST` event of that call, also when the call fails. The field NEVER appears on another event and is NEVER taken from a caller.
 
 **Size.** Anypoint Monitoring cuts a log line at [8 KB](https://docs.mulesoft.com/monitoring/am-faq), date and thread included. An event is at most 7168 bytes by default; above that the connector drops, in this order, `tenavu.payload`, `tenavu.content` and `exception.stacktrace`, and sets `tenavu.truncated: true`. It NEVER cuts an envelope field: an event still over the limit after the three drops is written as it is, with `tenavu.truncated: true`, and the platform may still cut that line. Truncating is not masking: masking happens first.
 

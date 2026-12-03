@@ -36,6 +36,19 @@ for kind, doc in zip(["log-event", "policy", "pack", "problem", "log-event"], do
     if errs:
         fail(f"docs/contract.md example for {kind}: {errs[0].message[:120]}")
 
+# A duration is accepted only on the end of an outbound call, as a whole number from zero.
+call_end = dict(docs[0], **{"tenavu.trace_point": "AFTER_REQUEST", "tenavu.duration_ms": 12}) if docs else {}
+no_point = {k: v for k, v in call_end.items() if k != "tenavu.trace_point"}
+for label, event, valid in [
+    ("on AFTER_REQUEST", call_end, True),
+    ("on BEFORE_REQUEST", dict(call_end, **{"tenavu.trace_point": "BEFORE_REQUEST"}), False),
+    ("without a trace point", no_point, False),
+    ("negative", dict(call_end, **{"tenavu.duration_ms": -1}), False),
+    ("not whole", dict(call_end, **{"tenavu.duration_ms": 1.5}), False),
+]:
+    if V(schemas["log-event"]).is_valid(event) != valid:
+        fail(f"tenavu.duration_ms {label}: expected {'valid' if valid else 'invalid'}")
+
 # The packs shipped in packs/ validate, and the pack shown in the document is the same file.
 for f in sorted((root / "packs").glob("*.yaml")):
     pk = yaml.safe_load(f.read_text())
