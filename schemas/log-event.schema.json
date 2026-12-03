@@ -100,7 +100,7 @@
       ]
     },
     "tenavu.duration_ms": {
-      "description": "Whole milliseconds the connector measured around an outbound call, on the AFTER_REQUEST event.",
+      "description": "Elapsed time of an outbound call, monotonic clock, truncated to whole milliseconds. Only on the AFTER_REQUEST event; never taken from a caller.",
       "type": "integer",
       "minimum": 0
     },
@@ -300,6 +300,24 @@
           }
         }
       ]
+    },
+    {
+      "description": "A duration only on the end of an outbound call.",
+      "if": {
+        "required": [
+          "tenavu.duration_ms"
+        ]
+      },
+      "then": {
+        "required": [
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "const": "AFTER_REQUEST"
+          }
+        }
+      }
     },
     {
       "description": "An audit event carries its actor, action, resource and outcome.",
