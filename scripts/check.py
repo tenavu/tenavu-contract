@@ -163,7 +163,10 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                     fail(f"{c['id']}: company pack {name}: {e.message[:120]}")
                 if pk.get("name") != name:
                     fail(f"{c['id']}: company pack {name} has another name")
-            for pk in list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]:
+            listed = list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]
+            for name in set(company) - set(listed):
+                fail(f"{c['id']}: company pack {name} is never listed")
+            for pk in listed:
                 if pk not in known_packs and pk not in company:
                     fail(f"{c['id']}: unknown pack {pk}")
             for section in ("payload", "attributes"):
@@ -183,7 +186,7 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                     continue
                 if norm(key) in floor_names or norm(key.rsplit(".", 1)[-1]) in floor_names:
                     fail(f"{c['id']}: expected attribute {key} has a floor name")
-                for leak in leaks(value, key):
+                for leak in [*leaks(key, f"{key} key"), *leaks(value, key)]:
                     fail(f"{c['id']}: expected output still holds {leak}")
 print(f"{total} vector cases, {len(schemas)} schemas, {len(docs)} examples:", "ok" if not bad else f"{bad} problem(s)")
 sys.exit(1 if bad else 0)

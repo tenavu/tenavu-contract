@@ -144,6 +144,22 @@
           "com.acme.card": "************1111"
         }
       }
+    },
+    {
+      "id": "attributes-key-with-pan-not-recorded",
+      "description": "A key a floor detector changes is never recorded, even when it ends in a floor name.",
+      "input": {
+        "attributes": {
+          "com.acme.4111111111111111.token": "x",
+          "http.route": "/orders"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "http.route": "/orders"
+        }
+      }
     }
   ]
 }
