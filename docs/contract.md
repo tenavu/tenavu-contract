@@ -54,7 +54,7 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 
 **Size.** Anypoint Monitoring cuts a log line at [8 KB](https://docs.mulesoft.com/monitoring/am-faq), date and thread included. An event is at most 7168 bytes by default; above that the connector drops, in this order, `tenavu.payload`, `tenavu.content` and `exception.stacktrace`, and sets `tenavu.truncated: true`. It NEVER cuts an envelope field: an event still over the limit after the three drops is written as it is, with `tenavu.truncated: true`, and the platform may still cut that line. Truncating is not masking: masking happens first.
 
-**log4j2.** Two fixed loggers: `tenavu.log` (operational, business and error events) and `tenavu.audit` (audit events), so a company can route audit to another appender without changing code.
+**log4j2.** Two fixed loggers: `tenavu.logger` (operational, business and error events) and `tenavu.audit` (audit events), so a company can route audit to another appender without changing code.
 
 **OpenTelemetry in the runtime.** Mule [4.11+](https://docs.mulesoft.com/mule-runtime/4.11/otel-support) exports logs over OTLP: the message becomes the Body and every MDC entry becomes an attribute. Mule 4.9 and 4.10 do not export logs; a collector reads the JSON line and moves the fields as in the table.
 

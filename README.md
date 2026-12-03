@@ -1,12 +1,12 @@
 # tenavu-contract
 
-The common contract of the **tenavu** family of open-source Mule 4 connectors (`tenavu-log`, `tenavu-errors`, `tenavu-audit`): one log event, one data policy, one error body and one audit event, so that every connector, and any log backend, agrees on the same shapes. Apache-2.0. Status: **draft 1.0**, no connector implements it yet.
+The common contract of the **tenavu** family of open-source Mule 4 connectors (`tenavu-logger`, `tenavu-errors`, `tenavu-audit`): one log event, one data policy, one error body and one audit event, so that every connector, and any log backend, agrees on the same shapes. Apache-2.0. Status: **draft 1.0**, no connector implements it yet.
 
 | Part | Schema | Implemented by |
 |---|---|---|
-| Log event | [`schemas/log-event.schema.json`](schemas/log-event.schema.json) | `tenavu-log`, `tenavu-errors`, `tenavu-audit` |
-| Data policy | [`schemas/policy.schema.json`](schemas/policy.schema.json) | `tenavu-log` |
-| Pack (country or company) | [`schemas/pack.schema.json`](schemas/pack.schema.json) | `tenavu-log` |
+| Log event | [`schemas/log-event.schema.json`](schemas/log-event.schema.json) | `tenavu-logger`, `tenavu-errors`, `tenavu-audit` |
+| Data policy | [`schemas/policy.schema.json`](schemas/policy.schema.json) | `tenavu-logger` |
+| Pack (country or company) | [`schemas/pack.schema.json`](schemas/pack.schema.json) | `tenavu-logger` |
 | Error body (RFC 9457 Problem Details) | [`schemas/problem.schema.json`](schemas/problem.schema.json) | `tenavu-errors` |
 | Conformance vectors | [`vectors/`](vectors) | every connector, in its own tests |
 
