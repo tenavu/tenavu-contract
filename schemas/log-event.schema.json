@@ -99,6 +99,11 @@
         "EXCEPTION"
       ]
     },
+    "tenavu.duration_ms": {
+      "description": "Elapsed time of an outbound call, monotonic clock, truncated to whole milliseconds. Only on the AFTER_REQUEST event; never taken from a caller.",
+      "type": "integer",
+      "minimum": 0
+    },
     "tenavu.masked_fields": {
       "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
       "type": "array",
@@ -295,6 +300,24 @@
           }
         }
       ]
+    },
+    {
+      "description": "A duration only on the end of an outbound call.",
+      "if": {
+        "required": [
+          "tenavu.duration_ms"
+        ]
+      },
+      "then": {
+        "required": [
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "const": "AFTER_REQUEST"
+          }
+        }
+      }
     },
     {
       "description": "An audit event carries its actor, action, resource and outcome.",
