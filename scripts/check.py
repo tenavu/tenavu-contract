@@ -41,6 +41,8 @@ for f in sorted((root / "packs").glob("*.yaml")):
     pk = yaml.safe_load(f.read_text())
     for e in V(schemas["pack"]).iter_errors(pk):
         fail(f"{f.name}: {e.message[:120]}")
+    if "-" in f.stem:
+        fail(f"{f.name}: a shipped pack name has no hyphen")
     if f.name == "uk.yaml" and len(docs) > 2 and docs[2] != pk:
         fail("the pack shown in docs/contract.md differs from packs/uk.yaml")
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}
@@ -60,6 +62,11 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
         if c["id"] in ids:
             fail(f"duplicate case id {c['id']}")
         ids.add(c["id"])
+        if d["kind"] == "packs":
+            # A listed company pack loads when the schema accepts it and its name has a hyphen.
+            loads = "-" in c["pack"].get("name", "") and V(schemas["pack"]).is_valid(c["pack"])
+            if loads != c["expected"]["loads"]:
+                fail(f"{c['id']}: expected loads={c['expected']['loads']}, the schema and name rule give {loads}")
         if d["kind"] == "masking":
             for pol in [c.get("policy")] + list(c.get("policies", {}).values()):
                 if pol is not None:
@@ -84,7 +91,8 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
             for pk in list(c.get("packs", [])) + list((c.get("policy") or {}).get("packs", [])) + [x for pol in pols.values() for x in pol.get("packs", [])]:
                 if pk not in known_packs:
                     fail(f"{c['id']}: unknown pack {pk}")
-            if "payload" in c["expected"] and "payload" not in c["input"]:
-                fail(f"{c['id']}: expected.payload without input.payload")
+            for section in ("payload", "attributes"):
+                if section in c["expected"] and section not in c["input"]:
+                    fail(f"{c['id']}: expected.{section} without input.{section}")
 print(f"{total} vector cases, {len(schemas)} schemas, {len(docs)} examples:", "ok" if not bad else f"{bad} problem(s)")
 sys.exit(1 if bad else 0)

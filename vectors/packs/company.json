@@ -1,0 +1,76 @@
+{
+  "contract": "1.0",
+  "kind": "packs",
+  "description": "Loading company packs.",
+  "cases": [
+    {
+      "id": "pack-company-names-only",
+      "description": "A company pack that lists field names only loads.",
+      "pack": {
+        "tenavu_pack": 1,
+        "name": "acme-uk",
+        "names": {
+          "personal": [
+            "staffNumber"
+          ]
+        }
+      },
+      "expected": {
+        "loads": true
+      }
+    },
+    {
+      "id": "pack-company-with-pattern",
+      "description": "A company pack with a pattern is rejected.",
+      "pack": {
+        "tenavu_pack": 1,
+        "name": "acme-uk",
+        "names": {
+          "personal": [
+            "staffNumber"
+          ]
+        },
+        "detectors": [
+          {
+            "id": "acme_staff_number",
+            "class": "personal",
+            "regex": "(?<![A-Z0-9])AC[0-9]{6}(?![0-9])"
+          }
+        ]
+      },
+      "expected": {
+        "loads": false
+      }
+    },
+    {
+      "id": "pack-company-empty-detectors",
+      "description": "A detectors key is rejected even when it is empty.",
+      "pack": {
+        "tenavu_pack": 1,
+        "name": "acme-uk",
+        "detectors": []
+      },
+      "expected": {
+        "loads": false
+      }
+    },
+    {
+      "id": "pack-company-without-hyphen",
+      "description": "A name without a hyphen is reserved for shipped packs, so a company cannot carry patterns under one.",
+      "pack": {
+        "tenavu_pack": 1,
+        "name": "acme",
+        "detectors": [
+          {
+            "id": "acme_staff_number",
+            "class": "personal",
+            "regex": "AC[0-9]{6}"
+          }
+        ]
+      },
+      "expected": {
+        "loads": false
+      }
+    }
+  ]
+}

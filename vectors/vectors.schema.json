@@ -19,7 +19,8 @@
     "kind": {
       "enum": [
         "masking",
-        "errors"
+        "errors",
+        "packs"
       ]
     },
     "description": {
@@ -35,6 +36,9 @@
           },
           {
             "$ref": "#/$defs/errorCase"
+          },
+          {
+            "$ref": "#/$defs/packCase"
           }
         ]
       }
@@ -72,6 +76,24 @@
           "cases": {
             "items": {
               "$ref": "#/$defs/errorCase"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "packs"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/$defs/packCase"
             }
           }
         }
@@ -142,7 +164,11 @@
           "minProperties": 1,
           "properties": {
             "content": {},
-            "payload": {}
+            "payload": {},
+            "attributes": {
+              "description": "Top-level attributes of the event: the keys outside tenavu.content and tenavu.payload.",
+              "type": "object"
+            }
           }
         },
         "expected": {
@@ -158,15 +184,54 @@
             "payload": {
               "description": "Expected payload after masking; absent when the input had none."
             },
+            "attributes": {
+              "description": "Expected top-level attributes after masking; absent when the input had none.",
+              "type": "object"
+            },
             "masked_fields": {
               "description": "The paths recorded in tenavu.masked_fields. Order is not significant.",
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(content|payload)(\\.[^.\\[\\]]+|\\[\\])*$"
+                "pattern": "^(content|payload)(\\.[^.\\[\\]]+|\\[\\])*$|^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$"
               },
               "uniqueItems": true,
               "maxItems": 50
+            }
+          }
+        }
+      }
+    },
+    "packCase": {
+      "type": "object",
+      "required": [
+        "id",
+        "description",
+        "pack",
+        "expected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pack": {
+          "description": "A company pack found at tenavu/packs/<name>.yaml, where <name> is its name, and listed in packs.",
+          "type": "object"
+        },
+        "expected": {
+          "type": "object",
+          "required": [
+            "loads"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "loads": {
+              "description": "false when listing the pack stops the deployment.",
+              "type": "boolean"
             }
           }
         }

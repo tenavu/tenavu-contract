@@ -1,0 +1,70 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: top-level attributes.",
+  "cases": [
+    {
+      "id": "attributes-service-token-masked",
+      "description": "service.token is not an envelope key: the floor detectors apply to its value.",
+      "input": {
+        "attributes": {
+          "service.name": "orders-papi",
+          "service.token": "Bearer abcdefgh12345678"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "service.token"
+        ],
+        "attributes": {
+          "service.name": "orders-papi",
+          "service.token": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-exact-envelope-keys-pass",
+      "description": "The four exact keys pass whole, even when a detector matches their text.",
+      "input": {
+        "attributes": {
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "service.name": "ops@example.com",
+          "service.version": "10.0.0.1"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "service.name": "ops@example.com",
+          "service.version": "10.0.0.1"
+        }
+      }
+    },
+    {
+      "id": "attributes-other-service-and-severity-keys-masked",
+      "description": "Any other service. or severity_ key goes through the detectors.",
+      "input": {
+        "attributes": {
+          "service.namespace": "team@example.com",
+          "service.instance.id": "10.0.0.1",
+          "severity_detail.contact": "ops@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "service.namespace",
+          "service.instance.id",
+          "severity_detail.contact"
+        ],
+        "attributes": {
+          "service.namespace": "[REDACTED]",
+          "service.instance.id": "[REDACTED]",
+          "severity_detail.contact": "[REDACTED]"
+        }
+      }
+    }
+  ]
+}
