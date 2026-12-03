@@ -141,6 +141,16 @@
           },
           "uniqueItems": true
         },
+        "company_packs": {
+          "description": "Company packs found at tenavu/packs/<name>.yaml, by name; one applies only when listed in packs.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*-[a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
         "environment": {
           "description": "Environment properties.",
           "type": "object",
@@ -151,11 +161,25 @@
               "tenavu.payload.enabled"
             ]
           },
-          "additionalProperties": {
-            "type": [
-              "string",
-              "boolean"
-            ]
+          "properties": {
+            "tenavu.policy.mode": {
+              "enum": [
+                "default",
+                "strict"
+              ]
+            },
+            "tenavu.policy.hash_key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tenavu.payload.enabled": {
+              "enum": [
+                true,
+                false,
+                "true",
+                "false"
+              ]
+            }
           }
         },
         "input": {

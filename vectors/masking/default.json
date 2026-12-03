@@ -697,7 +697,7 @@
       "description": "An address with non-ASCII letters is masked whole.",
       "input": {
         "content": {
-          "msg": "mail josé.garcía@example.com now"
+          "msg": "mail jos\u00e9.garc\u00eda@example.com now"
         }
       },
       "expected": {
@@ -723,6 +723,202 @@
         ],
         "content": {
           "msg": "mail [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-allow-by-path",
+      "description": "An allow entry that is a path exempts that path only.",
+      "policy": {
+        "tenavu_policy": 1,
+        "allow": [
+          "content.customer.email"
+        ]
+      },
+      "input": {
+        "content": {
+          "customer": {
+            "email": "a@example.com"
+          },
+          "backup": {
+            "email": "b@example.com"
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.backup.email"
+        ],
+        "content": {
+          "customer": {
+            "email": "a@example.com"
+          },
+          "backup": {
+            "email": "[REDACTED]"
+          }
+        }
+      }
+    },
+    {
+      "id": "default-detector-hash",
+      "description": "With the personal action hash, a detector hashes the text it matched.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "personal": {
+            "action": "hash"
+          }
+        }
+      },
+      "environment": {
+        "tenavu.policy.hash_key": "test-key"
+      },
+      "input": {
+        "content": {
+          "msg": "write to alice@example.com today"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "write to hmac:f4ec100211f13d19d596a3b4a8d60f6a today"
+        }
+      }
+    },
+    {
+      "id": "default-detector-remove",
+      "description": "With the personal action remove, a detector writes [REDACTED] over the match.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "personal": {
+            "action": "remove"
+          }
+        }
+      },
+      "input": {
+        "content": {
+          "msg": "write to alice@example.com today"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "write to [REDACTED] today"
+        }
+      }
+    },
+    {
+      "id": "default-path-rule-on-floor-name",
+      "description": "A rule never brings a floor field back.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "path": "content.auth.token",
+            "class": "personal",
+            "action": "hash"
+          }
+        ]
+      },
+      "environment": {
+        "tenavu.policy.hash_key": "test-key"
+      },
+      "input": {
+        "content": {
+          "auth": {
+            "token": "abc123"
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.auth.token"
+        ],
+        "content": {
+          "auth": {}
+        }
+      }
+    },
+    {
+      "id": "default-hash-number-and-boolean",
+      "description": "hash on a number or a boolean hashes its string form.",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "memberId",
+            "class": "personal",
+            "action": "hash"
+          },
+          {
+            "name": "optIn",
+            "class": "personal",
+            "action": "hash"
+          }
+        ]
+      },
+      "environment": {
+        "tenavu.policy.hash_key": "test-key"
+      },
+      "input": {
+        "content": {
+          "memberId": 12345,
+          "optIn": true
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.memberId",
+          "content.optIn"
+        ],
+        "content": {
+          "memberId": "hmac:b78388f83744bd1efbee3fef5a782cab",
+          "optIn": "hmac:d0ce4dcd4c713596c357aefc1b582d84"
+        }
+      }
+    },
+    {
+      "id": "default-hash-object-redacted",
+      "description": "hash on an object or null becomes [REDACTED].",
+      "policy": {
+        "tenavu_policy": 1,
+        "fields": [
+          {
+            "name": "address",
+            "class": "personal",
+            "action": "hash"
+          },
+          {
+            "name": "nickname",
+            "class": "personal",
+            "action": "hash"
+          }
+        ]
+      },
+      "environment": {
+        "tenavu.policy.hash_key": "test-key"
+      },
+      "input": {
+        "content": {
+          "address": {
+            "city": "Leeds"
+          },
+          "nickname": null
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.address",
+          "content.nickname"
+        ],
+        "content": {
+          "address": "[REDACTED]",
+          "nickname": "[REDACTED]"
         }
       }
     }

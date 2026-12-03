@@ -5,11 +5,11 @@
   "cases": [
     {
       "id": "attributes-service-token-masked",
-      "description": "service.token is not an envelope key: the floor detectors apply to its value.",
+      "description": "service.token is not an envelope key and ends in a floor name: it is removed, whatever it holds.",
       "input": {
         "attributes": {
           "service.name": "orders-papi",
-          "service.token": "Bearer abcdefgh12345678"
+          "service.token": "abc123"
         }
       },
       "expected": {
@@ -17,8 +17,7 @@
           "service.token"
         ],
         "attributes": {
-          "service.name": "orders-papi",
-          "service.token": "[REDACTED]"
+          "service.name": "orders-papi"
         }
       }
     },
@@ -63,6 +62,62 @@
           "service.namespace": "[REDACTED]",
           "service.instance.id": "[REDACTED]",
           "severity_detail.contact": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-floor-name-last-segment",
+      "description": "A floor name as the last segment of a dotted key removes the attribute, arrays included.",
+      "input": {
+        "attributes": {
+          "db.client_secret": "s",
+          "http.request.header.authorization": [
+            "opaque"
+          ],
+          "http.request.header.x-api-key": "k1",
+          "http.route": "/orders"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "db.client_secret",
+          "http.request.header.authorization",
+          "http.request.header.x-api-key"
+        ],
+        "attributes": {
+          "http.route": "/orders"
+        }
+      }
+    },
+    {
+      "id": "attributes-floor-name-only-last-segment",
+      "description": "A floor name in another segment, or only part of the last one, does not remove the attribute.",
+      "input": {
+        "attributes": {
+          "app.token.type": "refresh",
+          "app.tokenizer": "simple"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "app.token.type": "refresh",
+          "app.tokenizer": "simple"
+        }
+      }
+    },
+    {
+      "id": "attributes-content-key-matched-whole",
+      "description": "Inside content a dotted key is matched whole.",
+      "input": {
+        "content": {
+          "db.password": "p"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "db.password": "p"
         }
       }
     }
