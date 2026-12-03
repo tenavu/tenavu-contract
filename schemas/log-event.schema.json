@@ -65,11 +65,11 @@
       "minLength": 1
     },
     "service.version": {
-      "description": "The application version. Resource attribute.",
+      "description": "The application version, from the property tenavu.service.version. Resource attribute.",
       "type": "string"
     },
     "deployment.environment.name": {
-      "description": "The environment (dev, test, prod...). Resource attribute.",
+      "description": "The environment (dev, test, prod...), from the property tenavu.environment.name. Resource attribute.",
       "type": "string",
       "minLength": 1
     },
