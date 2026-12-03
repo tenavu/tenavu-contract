@@ -19,6 +19,7 @@ Article: none
 - Build: not applicable
 - Test: `uv run --with jsonschema --with pyyaml python scripts/check.py`. CI
   (`.github/workflows/ci.yml`) runs it, with pinned versions, and `actionlint` on every pull request
+- Required checks on `main`: `vectors`, `workflows / lint`. Renaming a job changes the ruleset
 - Run locally: not applicable
 - Deliver and verify: a merge into `main` is read by a connector only when it moves its pinned
   commit; check the CI run on `main`

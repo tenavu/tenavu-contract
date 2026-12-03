@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   workflows:
-    uses: tenavu/.github/.github/workflows/actionlint.yml@cca4ddffb56ad94f28d15e4604ce587419475a10 # feature/sw-294-ci, re-pin to main
+    uses: tenavu/.github/.github/workflows/actionlint.yml@acf21eb5df71f2be30c68f09ea78e839593e75e2 # feature/sw-294-ci, re-pin to main
     permissions:
       contents: read
 
