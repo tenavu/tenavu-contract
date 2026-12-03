@@ -22,7 +22,7 @@
       "uniqueItems": true
     },
     "packs": {
-      "description": "Country packs to turn on, by name (uk ships with the logger; a company pack lives at tenavu/packs/<name>.yaml).",
+      "description": "Packs to turn on, by name (uk ships with the logger; a company pack lives at tenavu/packs/<name>.yaml).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/name"

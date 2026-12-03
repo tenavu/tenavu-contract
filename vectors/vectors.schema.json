@@ -133,7 +133,7 @@
           }
         },
         "packs": {
-          "description": "Country packs turned on, as policy.packs would.",
+          "description": "Packs turned on, as policy.packs would.",
           "type": "array",
           "items": {
             "type": "string",
@@ -193,7 +193,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(content|payload)(\\.[^.\\[\\]]+|\\[\\])*$|^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$"
+                "pattern": "^(content|payload)(\\.[^.\\[\\]]+|\\[\\])*$|^body$|^[a-z][a-z0-9_]*(\\.[A-Za-z0-9_-]+)+$"
               },
               "uniqueItems": true,
               "maxItems": 50

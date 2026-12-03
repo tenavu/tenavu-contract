@@ -41,8 +41,8 @@ for f in sorted((root / "packs").glob("*.yaml")):
     pk = yaml.safe_load(f.read_text())
     for e in V(schemas["pack"]).iter_errors(pk):
         fail(f"{f.name}: {e.message[:120]}")
-    if "-" in f.stem:
-        fail(f"{f.name}: a shipped pack name has no hyphen")
+    if pk.get("name") != f.stem or "-" in f.stem:
+        fail(f"{f.name}: a shipped pack is named as its file, with no hyphen")
     if f.name == "uk.yaml" and len(docs) > 2 and docs[2] != pk:
         fail("the pack shown in docs/contract.md differs from packs/uk.yaml")
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}

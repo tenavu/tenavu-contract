@@ -134,7 +134,7 @@ The [conformance vectors](../vectors) pin all of this.
 
 **Names.** Normalising a name means removing `_`, `-` and `.` and folding the letters `A`-`Z` to `a`-`z`, and only those, whatever the locale of the JVM. A name is matched whole: `newPassword`, `db_password` or `authToken` are not floor names and pass in `default` mode. Use `fields` or `strict` mode for them.
 
-**Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules, path rules and non-floor detectors (neutral and country pack); the floor always applies.
+**Modes:** `default` (names, classes and detectors) and `strict`. In `default`, `allow` exempts a field from name rules, path rules and non-floor detectors (neutral and pack detectors); the floor always applies.
 
 **`allow` entries** are a path when they start with `content.` or `payload.`, otherwise a field name (normalised, at any depth). Allowing an object or an array allows its whole subtree, except for the floor.
 
@@ -145,7 +145,7 @@ The [conformance vectors](../vectors) pin all of this.
 **Layers**, in this order; a later layer overrides an earlier one and none goes below the floor:
 
 1. Floor (the connector's code).
-2. Country packs listed in `packs`.
+2. Packs listed in `packs`, shipped and company.
 3. Company policy, through `extends`, loaded from the classpath at `tenavu/policies/<name>.yaml` (a jar the company publishes).
 4. Application policy.
 5. Environment properties: `tenavu.policy.mode`, `tenavu.payload.enabled` (default `false`) and `tenavu.policy.hash_key` (a secure property).
@@ -165,7 +165,7 @@ fields:
 allow: [orderId, status, amount]
 ```
 
-**Country packs** are declarative YAML, no code. A pack that ships inside a tenavu connector (a shipped pack) holds field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here.
+**Packs** are declarative YAML, no code. A pack that ships inside a tenavu connector (a shipped pack) holds field-name synonyms per class and detectors (a Java regular expression written like the table above plus, when needed, a core checksum). The core has nothing country-specific. The first pack, `uk`, ships with the logger and is exactly the file [`packs/uk.yaml`](../packs/uk.yaml), shown here.
 
 **Company packs** live at `tenavu/packs/<name>.yaml` and list field names only. In contract 1.0 they have no detectors, so no company-written regular expression runs: a listed company pack with a `detectors` key, even an empty one, stops the deployment, and the error names the file's classpath location.
 
