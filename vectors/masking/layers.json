@@ -240,6 +240,35 @@
           "orderId": "A-1"
         }
       }
+    },
+    {
+      "id": "layers-company-detector-off",
+      "description": "A company's detector switch holds when no later layer sets it.",
+      "policy": {
+        "tenavu_policy": 1,
+        "extends": [
+          "acme-base"
+        ]
+      },
+      "policies": {
+        "acme-base": {
+          "tenavu_policy": 1,
+          "detectors": {
+            "email": false
+          }
+        }
+      },
+      "input": {
+        "content": {
+          "msg": "write to alice@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "write to alice@example.com"
+        }
+      }
     }
   ]
 }

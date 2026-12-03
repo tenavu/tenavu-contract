@@ -67,7 +67,7 @@
     },
     {
       "id": "attributes-floor-name-last-segment",
-      "description": "A floor name as the last segment of a dotted key removes the attribute, arrays included.",
+      "description": "A floor name as the whole dotted key or as its last segment removes the attribute, arrays included.",
       "input": {
         "attributes": {
           "db.client_secret": "s",
@@ -75,14 +75,18 @@
             "opaque"
           ],
           "http.request.header.x-api-key": "k1",
-          "http.route": "/orders"
+          "http.route": "/orders",
+          "private.key": "k2",
+          "api.key": "k3"
         }
       },
       "expected": {
         "masked_fields": [
           "db.client_secret",
           "http.request.header.authorization",
-          "http.request.header.x-api-key"
+          "http.request.header.x-api-key",
+          "private.key",
+          "api.key"
         ],
         "attributes": {
           "http.route": "/orders"
@@ -118,6 +122,26 @@
         "masked_fields": [],
         "content": {
           "db.password": "p"
+        }
+      }
+    },
+    {
+      "id": "attributes-floor-detectors",
+      "description": "The floor detectors apply to the value of any other attribute.",
+      "input": {
+        "attributes": {
+          "com.acme.note": "sent Bearer abcdefgh12345678",
+          "com.acme.card": "4111 1111 1111 1111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "com.acme.note",
+          "com.acme.card"
+        ],
+        "attributes": {
+          "com.acme.note": "sent [REDACTED]",
+          "com.acme.card": "************1111"
         }
       }
     }

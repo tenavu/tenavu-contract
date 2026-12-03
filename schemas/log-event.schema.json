@@ -109,7 +109,7 @@
       "maxItems": 50
     },
     "tenavu.truncated": {
-      "description": "true when the event went over the size limit and parts were dropped (payload first, then content, then the stack trace).",
+      "description": "true when the event went over the size limit: payload, then content, then the stack trace are dropped, and an event still over the limit is written as it is.",
       "type": "boolean"
     },
     "tenavu.content": {

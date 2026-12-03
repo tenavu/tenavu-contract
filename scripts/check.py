@@ -75,9 +75,8 @@ def norm(name):
 
 floor_names = {norm(n) for n in re.findall(r"`([^`]+)`", floor_names_text)}
 floor_patterns = [p for n, p in compiled.items() if n.split("[")[0] in ("jwt", "bearer", "basic", "pem_private_key")]
-pass_whole = {"timestamp", "severity_text", "severity_number", "trace_id", "span_id", "service.name", "service.version",
-              "deployment.environment.name", "tenavu.contract.version", "tenavu.correlation_id",
-              "tenavu.masked_fields", "tenavu.truncated"}
+pass_text = re.search(r"every other top-level attribute, whoever fills it, except (.*?)\. These are exact keys", (root / "docs" / "contract.md").read_text()).group(1)
+pass_whole = set(re.findall(r"`([^`]+)`", pass_text))
 
 
 def luhn(digits):
