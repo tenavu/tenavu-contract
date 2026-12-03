@@ -34,10 +34,10 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `timestamp` | yes | Timestamp | RFC 3339, UTC, milliseconds |
 | `severity_text`, `severity_number` | yes | SeverityText, SeverityNumber | TRACE 1, DEBUG 5, INFO 9, WARN 13, ERROR 17; no FATAL |
 | `body` | yes | Body | the message, already masked |
-| `trace_id`, `span_id` | inside a trace | TraceId, SpanId | lowercase hex |
+| `trace_id`, `span_id` | inside a trace, when readable | TraceId, SpanId | lowercase hex; written only when the runtime gives the connector a supported way to read them, NEVER made up |
 | `otel.event.name` | no | EventName | the [`otel.event.name`](https://opentelemetry.io/docs/specs/semconv/registry/attributes/otel/) attribute fills EventName from logging libraries; fixed name, no dynamic values ([events](https://opentelemetry.io/docs/specs/semconv/general/events/)) |
-| `service.name`, `deployment.environment.name` | yes | Resource | Stable |
-| `service.version` | no | Resource | Stable |
+| `service.name`, `deployment.environment.name` | yes | Resource | Stable; the application name and `tenavu.environment.name` |
+| `service.version` | no | Resource | Stable; `tenavu.service.version` |
 | `tenavu.contract.version` | yes | Attributes | `"1.0"` (major.minor) |
 | `tenavu.correlation_id` | yes | Attributes | Mule's `correlationId` |
 | `tenavu.flow.name`, `tenavu.trace_point` | no | Attributes | trace points: `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
@@ -46,6 +46,8 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `tenavu.content` | no | Attributes | what the application chose to log, masked |
 | `tenavu.payload` | no | Attributes | TRACE or DEBUG only, and only with `tenavu.payload.enabled=true` in the environment |
 | `http.*`, `url.path`, `error.type`, `exception.*`, `user.id` | no | Attributes | semantic convention names; `user.id` is still Development there |
+
+**Application identity.** `service.name` is the Mule application name (the property `app.name`). The other two come from environment properties. `deployment.environment.name` is `tenavu.environment.name`: a connector MUST stop the deployment, naming the property, when it is absent or empty, and NEVER writes a placeholder. `service.version` is `tenavu.service.version`: it is left out when that property is absent or empty, and NEVER written empty.
 
 **Size.** Anypoint Monitoring cuts a log line at [8 KB](https://docs.mulesoft.com/monitoring/am-faq), date and thread included. An event is at most 7168 bytes by default; above that the connector drops, in this order, `tenavu.payload`, `tenavu.content` and `exception.stacktrace`, and sets `tenavu.truncated: true`. It NEVER cuts an envelope field: an event still over the limit after the three drops is written as it is, with `tenavu.truncated: true`, and the platform may still cut that line. Truncating is not masking: masking happens first.
 

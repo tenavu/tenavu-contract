@@ -45,12 +45,12 @@
       "type": "string"
     },
     "trace_id": {
-      "description": "W3C trace id when the event happens inside a trace. Maps to TraceId.",
+      "description": "W3C trace id when the event happens inside a trace and the runtime gives the connector a supported way to read it; never made up. Maps to TraceId.",
       "type": "string",
       "pattern": "^[0-9a-f]{32}$"
     },
     "span_id": {
-      "description": "Maps to SpanId.",
+      "description": "Written as trace_id is. Maps to SpanId.",
       "type": "string",
       "pattern": "^[0-9a-f]{16}$"
     },
@@ -60,16 +60,17 @@
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"
     },
     "service.name": {
-      "description": "The Mule application name. Resource attribute.",
+      "description": "The Mule application name, from the property app.name. Resource attribute.",
       "type": "string",
       "minLength": 1
     },
     "service.version": {
-      "description": "The application version. Resource attribute.",
-      "type": "string"
+      "description": "The application version, from the property tenavu.service.version. Resource attribute.",
+      "type": "string",
+      "minLength": 1
     },
     "deployment.environment.name": {
-      "description": "The environment (dev, test, prod...). Resource attribute.",
+      "description": "The environment (dev, test, prod...), from the property tenavu.environment.name. Resource attribute.",
       "type": "string",
       "minLength": 1
     },
