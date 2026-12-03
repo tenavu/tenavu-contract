@@ -1,0 +1,35 @@
+name: CI
+
+# The checks of this repository (AGENTS.md, Test). No secret: a pull request from a fork runs the same.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflows:
+    uses: tenavu/.github/.github/workflows/actionlint.yml@cca4ddffb56ad94f28d15e4604ce587419475a10 # feature/sw-294-ci, re-pin to main
+    permissions:
+      contents: read
+
+  vectors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.12
+          enable-cache: false
+      - name: Schemas, examples, packs and conformance vectors
+        run: uv run --no-project --python 3.12 --with jsonschema==4.26.0 --with pyyaml==6.0.3 python scripts/check.py
