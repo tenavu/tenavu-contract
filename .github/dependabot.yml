@@ -1,5 +1,6 @@
 # Keeps the actions pinned by commit SHA moving: one grouped pull request a week, with
-# releases at least seven days old. Security updates do not wait for the cooldown.
+# releases at least seven days old; the workflows of tenavu/.github, the family's own, have no
+# cooldown. Security updates do not wait for it either.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,6 +9,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+      exclude:
+        - "tenavu/.github/*"
     commit-message:
       prefix: ci
     groups:
