@@ -1,0 +1,228 @@
+{
+  "contract": "1.0",
+  "kind": "rendering",
+  "description": "The text rendering of section 1, Renderings: field order, values bare or as JSON, escapes and the nested values at DEBUG.",
+  "cases": [
+    {
+      "id": "text-contract-example",
+      "description": "The log event example of the contract, at INFO: one line, envelope fields and the nested content left out, the other fields sorted by key.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "body": "Order received",
+          "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "span_id": "00f067aa0ba902b7",
+          "otel.event.name": "orders.order_received",
+          "service.name": "orders-papi",
+          "service.version": "1.4.0",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "tenavu.flow.name": "post:\\orders:orders-config",
+          "tenavu.trace_point": "server.start",
+          "http.request.method": "POST",
+          "http.route": "/orders",
+          "tenavu.client.id": "8f2c41d07a9e4b6c",
+          "http.request.body.size": 412,
+          "tenavu.media_type": "application/json",
+          "tenavu.masked_fields": [
+            "content.customer.email"
+          ],
+          "tenavu.content": {
+            "orderId": "A-1",
+            "customer": {
+              "email": "[REDACTED]"
+            }
+          }
+        },
+        "debug": false
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z INFO server.start Order received correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f http.request.body.size=412 http.request.method=POST http.route=/orders otel.event.name=orders.order_received span_id=00f067aa0ba902b7 tenavu.client.id=8f2c41d07a9e4b6c tenavu.flow.name=post:\\orders:orders-config tenavu.masked_fields=[\"content.customer.email\"] tenavu.media_type=application/json trace_id=4bf92f3577b34da6a3ce929d0e0e4736"
+        ]
+      }
+    },
+    {
+      "id": "text-contract-example-debug",
+      "description": "The same event with tenavu.logger enabled for DEBUG: the content follows on its own line, indented by four spaces.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "body": "Order received",
+          "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "span_id": "00f067aa0ba902b7",
+          "otel.event.name": "orders.order_received",
+          "service.name": "orders-papi",
+          "service.version": "1.4.0",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "tenavu.flow.name": "post:\\orders:orders-config",
+          "tenavu.trace_point": "server.start",
+          "http.request.method": "POST",
+          "http.route": "/orders",
+          "tenavu.client.id": "8f2c41d07a9e4b6c",
+          "http.request.body.size": 412,
+          "tenavu.media_type": "application/json",
+          "tenavu.masked_fields": [
+            "content.customer.email"
+          ],
+          "tenavu.content": {
+            "orderId": "A-1",
+            "customer": {
+              "email": "[REDACTED]"
+            }
+          }
+        },
+        "debug": true
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z INFO server.start Order received correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f http.request.body.size=412 http.request.method=POST http.route=/orders otel.event.name=orders.order_received span_id=00f067aa0ba902b7 tenavu.client.id=8f2c41d07a9e4b6c tenavu.flow.name=post:\\orders:orders-config tenavu.masked_fields=[\"content.customer.email\"] tenavu.media_type=application/json trace_id=4bf92f3577b34da6a3ce929d0e0e4736",
+          "    content={\"orderId\":\"A-1\",\"customer\":{\"email\":\"[REDACTED]\"}}"
+        ]
+      }
+    },
+    {
+      "id": "text-no-trace-point-and-awkward-values",
+      "description": "No trace point is -, the body keeps one line, values with a space, a quote, an equals sign or nothing are quoted, numbers, booleans and arrays are JSON.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "service.name": "orders-papi",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "body": "Line one\nline \"two\"\twith C:\\temp",
+          "app.note": "a b=\"c\"",
+          "app.empty": "",
+          "app.ids": [
+            1,
+            2
+          ],
+          "tenavu.truncated": true,
+          "app.ratio": 1.5,
+          "app.path": "C:\\temp"
+        },
+        "debug": false
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z INFO - Line one\\nline \"two\"\\twith C:\\\\temp correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f app.empty=\"\" app.ids=[1,2] app.note=\"a b=\\\"c\\\"\" app.path=C:\\temp app.ratio=1.5 tenavu.truncated=true"
+        ]
+      }
+    },
+    {
+      "id": "text-control-and-separator-characters",
+      "description": "A carriage return, an escape character and U+2028 are escaped in the body; a value holding one is quoted.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "service.name": "orders-papi",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "body": "a\rb\u001bc d",
+          "tenavu.trace_point": "internal",
+          "app.code": "x\u001by"
+        },
+        "debug": false
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z INFO internal a\\rb\\u001Bc\\u2028d correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f app.code=\"x\\u001By\""
+        ]
+      }
+    },
+    {
+      "id": "text-full-correlation-id",
+      "description": "A 120-character correlation id is written whole.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "INFO",
+          "severity_number": 9,
+          "service.name": "orders-papi",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "body": "Started",
+          "tenavu.trace_point": "consumer.start",
+          "tenavu.trigger": "timer"
+        },
+        "debug": false
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z INFO consumer.start Started correlation_id=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc tenavu.trigger=timer"
+        ]
+      }
+    },
+    {
+      "id": "text-content-then-payload-at-debug",
+      "description": "At DEBUG the content comes before the payload, whatever their order in the event; a non-ASCII character is written as it is.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "DEBUG",
+          "severity_number": 5,
+          "service.name": "orders-papi",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "body": "Call",
+          "tenavu.trace_point": "client.start",
+          "tenavu.payload": {
+            "name": "José"
+          },
+          "tenavu.content": [
+            "ok",
+            1
+          ]
+        },
+        "debug": true
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z DEBUG client.start Call correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "    content=[\"ok\",1]",
+          "    payload={\"name\":\"José\"}"
+        ]
+      }
+    },
+    {
+      "id": "text-nested-values-left-out-at-info",
+      "description": "With tenavu.logger at INFO, a DEBUG event's payload is not rendered.",
+      "input": {
+        "event": {
+          "timestamp": "2026-12-02T10:15:30.123Z",
+          "severity_text": "DEBUG",
+          "severity_number": 5,
+          "service.name": "orders-papi",
+          "deployment.environment.name": "prod",
+          "tenavu.contract.version": "1.0",
+          "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "body": "Call",
+          "tenavu.payload": {
+            "a": 1
+          }
+        },
+        "debug": false
+      },
+      "expected": {
+        "lines": [
+          "2026-12-02T10:15:30.123Z DEBUG - Call correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+        ]
+      }
+    }
+  ]
+}

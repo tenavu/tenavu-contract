@@ -4,6 +4,7 @@ Run from the repository root:
     uv run --with jsonschema --with pyyaml python scripts/check.py
 """
 import glob, json, re, sys
+from urllib.parse import unquote
 from pathlib import Path
 
 import yaml
@@ -63,6 +64,12 @@ for label, extra, valid in [
     ("empty client id", {"tenavu.client.id": ""}, False),
     ("error location", {"tenavu.trace_point": "error", "tenavu.component.path": "orders-flow/processors/3",
                         "code.file.path": "orders.xml", "code.line.number": 25}, True),
+    ("line number as text", {"code.line.number": "25"}, False),
+    ("body size as text", {"http.request.body.size": "412"}, False),
+    ("negative body size", {"http.response.body.size": -1}, False),
+    ("message of 503 code points", {"exception.message": "a" * 500 + "..."}, True),
+    ("message of 504 code points", {"exception.message": "a" * 501 + "..."}, False),
+    ("wildcard media type", {"tenavu.media_type": "*/*"}, False),
 ]:
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
         fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
@@ -145,6 +152,99 @@ def leaks(value, where):
             yield f"{where}: floor pattern"
 
 
+
+# Reference implementations of the rules the rendering and trace point vectors pin (section 1). They
+# check that each expected value follows the contract text; a connector implements them itself.
+TEXT_LEFT_OUT = {"timestamp", "severity_text", "severity_number", "body", "tenavu.trace_point", "tenavu.correlation_id",
+                 "service.name", "service.version", "deployment.environment.name", "tenavu.contract.version",
+                 "tenavu.content", "tenavu.payload"}
+
+
+def escaped(ch):
+    o = ord(ch)
+    return o <= 0x1F or 0x7F <= o <= 0x9F or o in (0x2028, 0x2029)
+
+
+def esc(text, quoted):
+    out = []
+    for ch in text:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch in "\n\r\t":
+            out.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}[ch])
+        elif ch == '"' and quoted:
+            out.append('\\"')
+        elif escaped(ch):
+            out.append("\\u%04X" % ord(ch))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def as_json(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, (int, float)):
+        return json.dumps(v)
+    if isinstance(v, str):
+        return '"' + esc(v, True) + '"'
+    if isinstance(v, list):
+        return "[" + ",".join(as_json(x) for x in v) + "]"
+    return "{" + ",".join(as_json(k) + ":" + as_json(x) for k, x in v.items()) + "}"
+
+
+def text_value(v):
+    if isinstance(v, str) and v and not any(c in ' "=' or escaped(c) for c in v):
+        return v
+    return as_json(v)
+
+
+def render_text(event, debug):
+    line = (f"{event['timestamp']} {event['severity_text']} {event.get('tenavu.trace_point', '-')} "
+            f"{esc(event['body'], False)} correlation_id={text_value(event['tenavu.correlation_id'])}")
+    line += "".join(f" {k}={text_value(event[k])}" for k in sorted(set(event) - TEXT_LEFT_OUT))
+    lines = [line]
+    if debug:
+        lines += [f"    {n}={as_json(event[k])}" for k, n in (("tenavu.content", "content"), ("tenavu.payload", "payload")) if k in event]
+    return lines
+
+
+def outcome(inp):
+    if "application_outcome" in inp:
+        return inp["application_outcome"]
+    status = inp.get("status") if inp["trace_point"] == "server.end" else None
+    if status is not None:
+        return "not_found" if status == 404 else "failure" if status >= 400 else "success"
+    return "failure" if inp["error"] else "success"
+
+
+def redact_query(query):
+    pieces, masked = [], False
+    for piece in query.split("&"):
+        name, eq, _ = piece.partition("=")
+        if eq and norm(unquote(name)) in floor_names:
+            pieces.append(name + "=REDACTED")
+            masked = True
+        else:
+            pieces.append(piece)
+    return "&".join(pieces), masked
+
+
+def cut_message(message):
+    return message if len(message) <= 500 else message[:500] + "..."
+
+
+def media_type(text):
+    value = text.split(";", 1)[0].strip().lower()
+    return value if re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", value) else None
+
+
+texts = re.findall(r"```text\n(.*?)\n```", (root / "docs" / "contract.md").read_text(), re.S)
+if docs and texts != render_text(docs[0], False):
+    fail("the text example in docs/contract.md is not the text rendering of the log event example")
+
 masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
 
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
@@ -162,6 +262,20 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
         if c["id"] in ids:
             fail(f"duplicate case id {c['id']}")
         ids.add(c["id"])
+        if d["kind"] == "rendering":
+            for e in V(schemas["log-event"]).iter_errors(c["input"]["event"]):
+                fail(f"{c['id']}: event: {e.message[:120]}")
+            got = render_text(c["input"]["event"], c["input"]["debug"])
+            if got != c["expected"]["lines"]:
+                fail(f"{c['id']}: the contract's text rendering gives {got}")
+        if d["kind"] == "trace-points":
+            inp, exp, rule = c["input"], c["expected"], c["rule"]
+            got = {"outcome": lambda: {"outcome": outcome(inp)},
+                   "query": lambda: dict(zip(("query", "masked"), redact_query(inp["query"]))),
+                   "message": lambda: {"message": cut_message(inp["message"])},
+                   "media_type": lambda: {"media_type": media_type(inp["media_type"])}}[rule]()
+            if got != exp:
+                fail(f"{c['id']}: the contract's rule gives {got}")
         if d["kind"] == "packs":
             # A listed company pack loads when the schema accepts it and its name has a hyphen.
             loads = "-" in c["pack"].get("name", "") and V(schemas["pack"]).is_valid(c["pack"])
