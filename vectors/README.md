@@ -13,12 +13,18 @@ Language-neutral JSON cases that every tenavu connector runs in its own tests. A
 | [`packs/company.json`](packs/company.json) | Loading a company pack: field names only, no `detectors`, a name with a hyphen |
 | [`errors/default-table.json`](errors/default-table.json) | The default error table for the application's own errors and for errors from a called system |
 | [`errors/override-and-passup.json`](errors/override-and-passup.json) | Application rows and lookup order, the default type base, the trusted pass-up of a lower problem |
+| [`rendering/text.json`](rendering/text.json) | The `text` rendering: the fields left out, the order by key, values bare or as JSON, the escapes, the full correlation id, the nested values at DEBUG |
+| [`trace-points/fields.json`](trace-points/fields.json) | Fields a connector derives at a trace point: the outcome on `server.end` and `consumer.end`, the query redaction, the cut of `exception.message`, the media type |
 
 ## Reading a case
 
 **Masking.** `input` has `content`, `payload` and/or `attributes` (top-level attributes of the event); the optional `policy`, `policies` (company policies by name, for `extends`), `packs` (the packs a policy turns on), `company_packs` (company packs by name, for `packs`) and `environment` set up the layers. `expected` has the masked `content`, `payload` and/or `attributes` and the `masked_fields` paths; the order of the paths is not significant, and a key is recorded as written in the input. `[REDACTED]` is literally that text. `hash` is `hmac:` plus the lowercase hex of the first 16 bytes of HMAC-SHA256, the key and the value taken as UTF-8.
 
-The vectors test masking only. Whether `tenavu.payload` appears at all (the severity and `tenavu.payload.enabled`), truncation and where the event is written are the connector's own tests, against `schemas/log-event.schema.json`. Outside `content` and `payload`, only top-level attributes have vectors: which keys pass whole, floor names in keys and detectors on values. `body`, `exception.message`, `user.id`, the elements of an array attribute (a masked number redacting the whole array included) and floor detectors on attribute keys have none yet.
+These vectors test masking only. Whether `tenavu.payload` appears at all (the severity and `tenavu.payload.enabled`), truncation and where the event is written are the connector's own tests, against `schemas/log-event.schema.json`. Outside `content` and `payload`, only top-level attributes have vectors: which keys pass whole, floor names in keys and detectors on values. `body`, `exception.message`, `user.id`, the elements of an array attribute (a masked number redacting the whole array included) and floor detectors on attribute keys have none yet.
+
+**Rendering.** `input.event` is the event after masking and the size limit (valid against `schemas/log-event.schema.json`); `input.debug` says whether the logger `tenavu.logger` is enabled for DEBUG. `expected.lines` are the lines of the `text` rendering, which the log message joins with a line feed. The key order inside a nested value is the input's.
+
+**Trace points.** `rule` names the rule; `input` and `expected` carry only its fields. `outcome`: `trace_point`, the `status` the flow answers with when it is usable, whether it ended with an `error`, and the `application_outcome` when the application gave one. `query`: `url.query` as received and as written, and whether `url.query` is recorded in `tenavu.masked_fields`; the vectors test the floor-name rule only, before the data policy's detectors. `message`: the error description after masking, and `exception.message`. `media_type`: what the runtime holds as text, and the field, or `null` when it is left out.
 
 **Packs.** `pack` is a company pack found at `tenavu/packs/<name>.yaml`, where `<name>` is its `name`, and listed in `packs`. `expected.loads` false means the deployment stops.
 
@@ -26,7 +32,7 @@ The vectors test masking only. Whether `tenavu.payload` appears at all (the seve
 
 ## The rules live in the contract
 
-Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md) or in a pack file under [`packs/`](../packs), in the data policy section (the detector patterns, `last4`, strict mode, `allow`, packs) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
+Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract.md) or in a pack file under [`packs/`](../packs), in the data policy section (the detector patterns, `last4`, strict mode, `allow`, packs), the log event section (renderings, outcome, query, the cut of `exception.message`, media type) and the error section. A vector that disagrees with the contract text is a defect of the vector: open an issue or a pull request.
 
 ## Checking the vectors
 
@@ -34,4 +40,4 @@ Every rule these vectors pin is written in [`docs/contract.md`](../docs/contract
 uv run --with jsonschema --with pyyaml python scripts/check.py
 ```
 
-It validates the schemas, the examples in the documentation, every vector file against `vectors.schema.json`, every embedded policy against `schemas/policy.schema.json`, each pack case against `schemas/pack.schema.json` and the hyphen rule, that the detector patterns compile (with Python's engine), that `masked_fields` fits the event schema and that no expected output still holds a floor name or floor pattern, and checks that case ids are unique. It does not run a connector: that is each connector's job.
+It validates the schemas, the examples in the documentation, every vector file against `vectors.schema.json`, every embedded policy against `schemas/policy.schema.json`, each pack case against `schemas/pack.schema.json` and the hyphen rule, that the detector patterns compile (with Python's engine), that `masked_fields` fits the event schema and that no expected output still holds a floor name or floor pattern, that each rendering and trace point case equals what the contract's rules give (reference implementations in the script) and that the text example in the documentation is the rendering of the log event example, and checks that case ids are unique. It does not run a connector: that is each connector's job.

@@ -1,0 +1,306 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "Fields a connector derives at a trace point (section 1): the outcome, the query redaction, the cut of exception.message and the media type.",
+  "cases": [
+    {
+      "id": "outcome-server-200",
+      "description": "A status below 400 is a success.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 200,
+        "error": false
+      },
+      "expected": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "outcome-server-201",
+      "description": "201 is a success.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 201,
+        "error": false
+      },
+      "expected": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "outcome-server-404",
+      "description": "404 is not_found.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 404,
+        "error": false
+      },
+      "expected": {
+        "outcome": "not_found"
+      }
+    },
+    {
+      "id": "outcome-server-404-with-error",
+      "description": "404 is not_found also when an error handler answered it.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 404,
+        "error": true
+      },
+      "expected": {
+        "outcome": "not_found"
+      }
+    },
+    {
+      "id": "outcome-server-500",
+      "description": "Any other status from 400 is a failure.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 500,
+        "error": true
+      },
+      "expected": {
+        "outcome": "failure"
+      }
+    },
+    {
+      "id": "outcome-server-handled-200",
+      "description": "An error handler that answers 200 is a success: the status decides.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 200,
+        "error": true
+      },
+      "expected": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "outcome-server-no-status-error",
+      "description": "No usable status and an error: failure.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "error": true
+      },
+      "expected": {
+        "outcome": "failure"
+      }
+    },
+    {
+      "id": "outcome-server-no-status",
+      "description": "No usable status and no error: success.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "error": false
+      },
+      "expected": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "outcome-application-wins",
+      "description": "The application's own value is kept.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "server.end",
+        "status": 500,
+        "error": true,
+        "application_outcome": "partial"
+      },
+      "expected": {
+        "outcome": "partial"
+      }
+    },
+    {
+      "id": "outcome-consumer-error",
+      "description": "A consumer flow that ended with an error is a failure.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "consumer.end",
+        "error": true
+      },
+      "expected": {
+        "outcome": "failure"
+      }
+    },
+    {
+      "id": "outcome-consumer-ok",
+      "description": "A consumer flow that ended without an error is a success.",
+      "rule": "outcome",
+      "input": {
+        "trace_point": "consumer.end",
+        "error": false
+      },
+      "expected": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "query-floor-name",
+      "description": "A floor name's value is replaced and its key kept.",
+      "rule": "query",
+      "input": {
+        "query": "page=2&access_token=abc123"
+      },
+      "expected": {
+        "query": "page=2&access_token=REDACTED",
+        "masked": true
+      }
+    },
+    {
+      "id": "query-normalised-and-encoded-names",
+      "description": "Names are compared normalised after percent-decoding; the name is kept as written.",
+      "rule": "query",
+      "input": {
+        "query": "Client%5FSecret=s1&API-Key=k1&q=x"
+      },
+      "expected": {
+        "query": "Client%5FSecret=REDACTED&API-Key=REDACTED&q=x",
+        "masked": true
+      }
+    },
+    {
+      "id": "query-empty-and-missing-values",
+      "description": "An empty value is replaced; a piece with no = has no value and is kept.",
+      "rule": "query",
+      "input": {
+        "query": "password=&token&sort=asc"
+      },
+      "expected": {
+        "query": "password=REDACTED&token&sort=asc",
+        "masked": true
+      }
+    },
+    {
+      "id": "query-value-with-equals",
+      "description": "The value is everything after the first =.",
+      "rule": "query",
+      "input": {
+        "query": "pwd=a=b&x=1"
+      },
+      "expected": {
+        "query": "pwd=REDACTED&x=1",
+        "masked": true
+      }
+    },
+    {
+      "id": "query-nothing-to-mask",
+      "description": "Nothing masked: the query is unchanged and not recorded.",
+      "rule": "query",
+      "input": {
+        "query": "page=2&size=10&&q=a%20b"
+      },
+      "expected": {
+        "query": "page=2&size=10&&q=a%20b",
+        "masked": false
+      }
+    },
+    {
+      "id": "message-500-kept",
+      "description": "500 code points are kept whole.",
+      "rule": "message",
+      "input": {
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "message-501-cut",
+      "description": "501 code points are cut to 500 followed by ...",
+      "rule": "message",
+      "input": {
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..."
+      }
+    },
+    {
+      "id": "message-code-points",
+      "description": "A character outside the BMP counts as one code point.",
+      "rule": "message",
+      "input": {
+        "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": {
+        "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀..."
+      }
+    },
+    {
+      "id": "message-short",
+      "description": "A short message is unchanged.",
+      "rule": "message",
+      "input": {
+        "message": "Timeout calling payments"
+      },
+      "expected": {
+        "message": "Timeout calling payments"
+      }
+    },
+    {
+      "id": "media-type-parameters",
+      "description": "Parameters are dropped and the type is lowercase.",
+      "rule": "media_type",
+      "input": {
+        "media_type": "Application/JSON; charset=UTF-8"
+      },
+      "expected": {
+        "media_type": "application/json"
+      }
+    },
+    {
+      "id": "media-type-suffix",
+      "description": "A structured suffix is kept.",
+      "rule": "media_type",
+      "input": {
+        "media_type": "application/vnd.api+json"
+      },
+      "expected": {
+        "media_type": "application/vnd.api+json"
+      }
+    },
+    {
+      "id": "media-type-any",
+      "description": "*/* is not known.",
+      "rule": "media_type",
+      "input": {
+        "media_type": "*/*"
+      },
+      "expected": {
+        "media_type": null
+      }
+    },
+    {
+      "id": "media-type-wildcard-subtype",
+      "description": "A wildcard subtype is not known.",
+      "rule": "media_type",
+      "input": {
+        "media_type": "text/*"
+      },
+      "expected": {
+        "media_type": null
+      }
+    },
+    {
+      "id": "media-type-empty",
+      "description": "An empty media type is not known.",
+      "rule": "media_type",
+      "input": {
+        "media_type": ""
+      },
+      "expected": {
+        "media_type": null
+      }
+    }
+  ]
+}
