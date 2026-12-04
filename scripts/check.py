@@ -62,6 +62,8 @@ for label, extra, valid in [
     ("connector in capitals", {"tenavu.connector": "HTTP"}, False),
     ("media type with parameters", {"tenavu.media_type": "application/json; charset=UTF-8"}, False),
     ("empty client id", {"tenavu.client.id": ""}, False),
+    ("call location", {"tenavu.trace_point": "client.start", "tenavu.connector": "http", "tenavu.component.path": "orders-flow/processors/2/processors/0",
+                       "code.file.path": "orders.xml", "code.line.number": 40}, True),
     ("error location", {"tenavu.trace_point": "error", "tenavu.component.path": "orders-flow/processors/3",
                         "code.file.path": "orders.xml", "code.line.number": 25}, True),
     ("line number as text", {"code.line.number": "25"}, False),
@@ -215,7 +217,7 @@ def outcome(inp):
     if "application_outcome" in inp:
         return inp["application_outcome"]
     status = inp.get("status") if inp["trace_point"] == "server.end" else None
-    if status is not None:
+    if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599:
         return "not_found" if status == 404 else "failure" if status >= 400 else "success"
     return "failure" if inp["error"] else "success"
 

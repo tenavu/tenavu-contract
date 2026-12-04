@@ -200,27 +200,28 @@
       }
     },
     {
-      "id": "text-nested-values-left-out-at-info",
-      "description": "With tenavu.logger at INFO, a DEBUG event's payload is not rendered.",
+      "id": "text-content-left-out-at-info",
+      "description": "With tenavu.logger at INFO, an INFO event's content is not rendered.",
       "input": {
         "event": {
           "timestamp": "2026-12-02T10:15:30.123Z",
-          "severity_text": "DEBUG",
-          "severity_number": 5,
+          "severity_text": "INFO",
+          "severity_number": 9,
           "service.name": "orders-papi",
           "deployment.environment.name": "prod",
           "tenavu.contract.version": "1.0",
           "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
           "body": "Call",
-          "tenavu.payload": {
+          "tenavu.content": {
             "a": 1
-          }
+          },
+          "tenavu.trace_point": "internal"
         },
         "debug": false
       },
       "expected": {
         "lines": [
-          "2026-12-02T10:15:30.123Z DEBUG - Call correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          "2026-12-02T10:15:30.123Z INFO internal Call correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
         ]
       }
     }

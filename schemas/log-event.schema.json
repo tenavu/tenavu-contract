@@ -197,7 +197,7 @@
       "minimum": 0
     },
     "code.line.number": {
-      "description": "Line, in its configuration file, of the processor that failed.",
+      "description": "Line, in its configuration file, of the processor of a location: the one that failed on error, the call's operation on client.* and producer.send.",
       "type": "integer",
       "minimum": 1
     },
@@ -210,7 +210,7 @@
       "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$"
     },
     "exception.message": {
-      "description": "error.description after masking.",
+      "description": "The error's description after masking, cut to 500 code points plus ... (503 in all).",
       "type": "string",
       "maxLength": 503
     },
