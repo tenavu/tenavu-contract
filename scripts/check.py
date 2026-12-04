@@ -36,18 +36,36 @@ for kind, doc in zip(["log-event", "policy", "pack", "problem", "log-event"], do
     if errs:
         fail(f"docs/contract.md example for {kind}: {errs[0].message[:120]}")
 
-# A duration is accepted only on the end of an outbound call, as a whole number from zero.
-call_end = dict(docs[0], **{"tenavu.trace_point": "AFTER_REQUEST", "tenavu.duration_ms": 12}) if docs else {}
+# A duration is accepted only on the end of a call or of a flow, as a whole number from zero.
+call_end = dict(docs[0], **{"tenavu.trace_point": "client.end", "tenavu.duration_ms": 12}) if docs else {}
 no_point = {k: v for k, v in call_end.items() if k != "tenavu.trace_point"}
-for label, event, valid in [
-    ("on AFTER_REQUEST", call_end, True),
-    ("on BEFORE_REQUEST", dict(call_end, **{"tenavu.trace_point": "BEFORE_REQUEST"}), False),
+cases = [(f"on {tp}", dict(call_end, **{"tenavu.trace_point": tp}), True)
+         for tp in ["client.end", "producer.send", "server.end", "consumer.end"]]
+cases += [(f"on {tp}", dict(call_end, **{"tenavu.trace_point": tp}), False)
+          for tp in ["server.start", "consumer.start", "client.start", "internal", "error"]]
+cases += [
     ("without a trace point", no_point, False),
     ("negative", dict(call_end, **{"tenavu.duration_ms": -1}), False),
     ("not whole", dict(call_end, **{"tenavu.duration_ms": 1.5}), False),
-]:
+]
+for label, event, valid in cases:
     if V(schemas["log-event"]).is_valid(event) != valid:
         fail(f"tenavu.duration_ms {label}: expected {'valid' if valid else 'invalid'}")
+
+# The trace points of 1.0 draft before 2026-12-04 are gone, and the fields a trace point fills are typed.
+for label, extra, valid in [
+    ("old trace point", {"tenavu.trace_point": "START"}, False),
+    ("trigger", {"tenavu.trigger": "timer"}, True),
+    ("unknown trigger", {"tenavu.trigger": "cron"}, False),
+    ("connector", {"tenavu.connector": "anypoint-mq"}, True),
+    ("connector in capitals", {"tenavu.connector": "HTTP"}, False),
+    ("media type with parameters", {"tenavu.media_type": "application/json; charset=UTF-8"}, False),
+    ("empty client id", {"tenavu.client.id": ""}, False),
+    ("error location", {"tenavu.trace_point": "error", "tenavu.component.path": "orders-flow/processors/3",
+                        "code.file.path": "orders.xml", "code.line.number": 25}, True),
+]:
+    if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
+        fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
 
 # The packs shipped in packs/ validate, and the pack shown in the document is the same file.
 for f in sorted((root / "packs").glob("*.yaml")):

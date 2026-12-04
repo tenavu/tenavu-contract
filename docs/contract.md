@@ -21,9 +21,12 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
   "tenavu.contract.version": "1.0",
   "tenavu.correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
   "tenavu.flow.name": "post:\\orders:orders-config",
-  "tenavu.trace_point": "START",
+  "tenavu.trace_point": "server.start",
   "http.request.method": "POST",
   "http.route": "/orders",
+  "tenavu.client.id": "8f2c41d07a9e4b6c",
+  "http.request.body.size": 412,
+  "tenavu.media_type": "application/json",
   "tenavu.masked_fields": ["content.customer.email"],
   "tenavu.content": { "orderId": "A-1", "customer": { "email": "[REDACTED]" } }
 }
@@ -40,23 +43,59 @@ One line of JSON per event, with flat dotted keys at the top level, named after 
 | `service.version` | no | Resource | Stable; `tenavu.service.version` |
 | `tenavu.contract.version` | yes | Attributes | `"1.0"` (major.minor) |
 | `tenavu.correlation_id` | yes | Attributes | Mule's `correlationId` |
-| `tenavu.flow.name`, `tenavu.trace_point` | no | Attributes | trace points: `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
-| `tenavu.duration_ms` | no | Attributes | elapsed time of an outbound call on a monotonic clock, truncated to whole milliseconds; see outbound calls below |
+| `tenavu.flow.name` | no | Attributes | the flow that wrote the event |
+| `tenavu.trace_point` | no | Attributes | `server.start`, `server.end`, `consumer.start`, `consumer.end`, `client.start`, `client.end`, `producer.send`, `internal`, `error`; see trace points below |
+| `tenavu.duration_ms` | no | Attributes | elapsed time of a call or of a flow on a monotonic clock, truncated to whole milliseconds; see durations below |
+| `tenavu.client.id`, `tenavu.trigger`, `tenavu.connector`, `tenavu.media_type`, `tenavu.component.path` | no | Attributes | filled by the connector at a trace point; see trace points below |
+| `tenavu.process.stage` | no | Attributes | the business process stage, given by the application |
+| `tenavu.outcome` | no | Attributes | lowercase snake_case; see outcome below |
 | `tenavu.masked_fields` | when masked | Attributes | paths (starting at `content` or `payload`, or `body`, `exception.message`, `user.id`, or the key of a masked top-level attribute; a key outside letters, digits, `_` and `-` is recorded as its parent path), NEVER values; `[]` stands for any array index; at most 50 |
 | `tenavu.truncated` | when cut | Attributes | see size |
 | `tenavu.content` | no | Attributes | what the application chose to log, masked |
 | `tenavu.payload` | no | Attributes | TRACE or DEBUG only, and only with `tenavu.payload.enabled=true` in the environment |
-| `http.*`, `url.path`, `error.type`, `exception.*`, `user.id` | no | Attributes | semantic convention names; `user.id` is still Development there |
+| `http.*`, `url.path`, `url.query`, `server.service.name`, `messaging.*`, `code.file.path`, `code.line.number`, `error.type`, `exception.*`, `user.id` | no | Attributes | semantic convention names; `user.id`, `server.service.name`, `messaging.*` and the body sizes are still Development there |
 
 **Application identity.** `service.name` is the Mule application name (the property `app.name`). The other two come from environment properties. `deployment.environment.name` is `tenavu.environment.name`: a connector MUST stop the deployment, naming the property, when it is absent or empty, and NEVER writes a placeholder. `service.version` is `tenavu.service.version`: it is left out when that property is absent or empty, and NEVER written empty.
 
-**Outbound calls.** A connector that wraps an outbound call MUST write `tenavu.duration_ms` on the `AFTER_REQUEST` event of that call, also when the call fails. The field NEVER appears on another event and is NEVER taken from a caller.
+**Trace points.** `tenavu.trace_point` says where in the flow an event was written, as `<kind>.<phase>`. The kinds follow OpenTelemetry's [SpanKind](https://opentelemetry.io/docs/specs/otel/trace/api/#spankind): `server` (a flow started by an inbound request), `consumer` (a flow started by anything else: a message, a schedule, a file, an e-mail), `client` (an outbound call), `producer` (a message sent), `internal` (a step). Each point carries its own context, so the application writes only the message:
+
+| Trace point | Written | At INFO the connector adds, when the runtime already holds it |
+|---|---|---|
+| `server.start` | when a flow started by an inbound request begins | `http.request.method`, `http.route`, `tenavu.client.id`, `http.request.body.size`, `tenavu.media_type` |
+| `server.end` | when that flow answers, also after an error | `http.response.status_code`, `tenavu.duration_ms`, `tenavu.outcome`, `http.response.body.size`, `tenavu.media_type` |
+| `consumer.start` | when a flow started by anything else begins | `tenavu.trigger`; for a message, `messaging.system.name`, `messaging.destination.name` and `messaging.message.body.size`; `tenavu.media_type` |
+| `consumer.end` | when that flow ends, also after an error | `tenavu.duration_ms`, `tenavu.outcome` |
+| `client.start` | before an outbound call | `tenavu.connector`, `server.service.name`, `tenavu.media_type` and, for HTTP, `http.request.body.size` of what is sent |
+| `client.end` | after that call, also when it fails | `tenavu.connector`, `server.service.name`, `tenavu.duration_ms`, `error.type` when it failed; for HTTP, `http.response.status_code` and `http.response.body.size` |
+| `producer.send` | after a message is sent, also when sending fails | `tenavu.connector`, `server.service.name`, `messaging.system.name`, `tenavu.duration_ms`, `error.type` when it failed |
+| `internal` | at a step the application chooses | nothing |
+| `error` | when an error is handled or leaves the flow | `error.type`, `exception.message`, `code.file.path`, `code.line.number`, `tenavu.component.path` |
+
+- **Light.** At INFO a connector NEVER reads the message payload: a size or a media type comes from what the runtime already holds (a known byte length, a `Content-Length`), and a field the runtime does not hold is left out, NEVER guessed.
+- **DEBUG.** When the logger `tenavu.logger` is enabled for DEBUG, a connector also adds: on `server.*` and `client.*`, the headers named in the property `tenavu.log.headers` (comma-separated, compared without regard to case; default `content-type,accept,user-agent,x-correlation-id`) as `http.request.header.<name>` and `http.response.header.<name>`, arrays of strings with the name in lowercase; on `server.start`, `url.query`, where the value of every parameter whose name is a floor name (section 2, normalised) is replaced with `REDACTED` and its key kept; on `error`, `exception.stacktrace`; on `server.*`, `consumer.*` and `client.*`, the masked message payload as `tenavu.payload` when `tenavu.payload.enabled=true`, read only when the content is repeatable or already in memory, at most 1 MiB, and NEVER consuming a stream the next processor needs. With DEBUG off none of these is read or built.
+- **The fields.** `tenavu.client.id` is the value of the request header `client_id` (the header API Manager's client ID enforcement reads), left out when absent; the `client_secret` NEVER appears (floor). `tenavu.trigger` is `messaging`, `timer`, `email`, `file` or `other`. `tenavu.connector` is the XML prefix of the connector that makes the call (`http`, `wsc`, `jms`, `anypoint-mq`, `file`, `sftp`, `db`), found without making the call. `server.service.name` is the logical name of what is called, given by the application (OpenTelemetry's replacement for the deprecated `peer.service`). `tenavu.media_type` is `type/subtype` in lowercase, without parameters. On `error`, `exception.message` is the error's description masked and then cut to 500 characters, a cut text ending in `...`; `code.file.path` and `code.line.number` are the configuration file and line of the processor that failed, and `tenavu.component.path` its path in the flow (`payments-flow/processors/3`).
+- **Whose fields.** The fields of a trace point are the connector's: an attribute the application passes with the same key is left out of that event. An application may still give `tenavu.outcome` on `server.end` and `consumer.end`, and the connector then keeps it.
+
+**Durations.** `tenavu.duration_ms` is measured on a monotonic clock and truncated to whole milliseconds. On `client.end` and `producer.send` it is the call: from just before it to its end or its error, written also when the call fails. On `server.end` and `consumer.end` it is the flow: from the `server.start` or `consumer.start` of the same Mule event, when the connector still holds that start; otherwise it is left out. The field NEVER appears on another trace point and is NEVER taken from a caller.
+
+**Outcome.** `tenavu.outcome` is lowercase snake_case. The base values are `success`, `failure`, `partial`, `skipped`, `not_found` and `denied`; an application may use values of its own domain. When the application gives none, a connector writes it on `server.end` (`success` for a status below 400, `not_found` for 404, `failure` for any other status from 400 or when the flow ended with an error) and on `consumer.end` (`success`, or `failure` when the flow ended with an error). Audit events use only `success`, `failure` and `denied` (section 4).
 
 **Size.** Anypoint Monitoring cuts a log line at [8 KB](https://docs.mulesoft.com/monitoring/am-faq), date and thread included. An event is at most 7168 bytes by default; above that the connector drops, in this order, `tenavu.payload`, `tenavu.content` and `exception.stacktrace`, and sets `tenavu.truncated: true`. It NEVER cuts an envelope field: an event still over the limit after the three drops is written as it is, with `tenavu.truncated: true`, and the platform may still cut that line. Truncating is not masking: masking happens first.
 
 **log4j2.** Two fixed loggers: `tenavu.logger` (operational, business and error events) and `tenavu.audit` (audit events), so a company can route audit to another appender without changing code.
 
-**OpenTelemetry in the runtime.** Mule [4.11+](https://docs.mulesoft.com/mule-runtime/4.11/otel-support) exports logs over OTLP: the message becomes the Body and every MDC entry becomes an attribute. Mule 4.9 and 4.10 do not export logs; a collector reads the JSON line and moves the fields as in the table.
+**Renderings.** A connector writes the event in one of two renderings, chosen per environment by the property `tenavu.log.format`: `json` (the default) or `text`. Any other value stops the deployment, naming the property. Both render the same event, after masking, the size limit and its drops: a rendering adds no value and NEVER shows what masking removed.
+
+- `json`: the event as one line of JSON, as above.
+- `text`: one line for a person, `<timestamp> <severity_text> <tenavu.trace_point> <body> correlation_id=<tenavu.correlation_id>`, then ` <key>=<value>` for every other field in the order of the event, leaving out `severity_number`, `service.name`, `service.version`, `deployment.environment.name`, `tenavu.contract.version` (the same on every line) and the nested values. A missing trace point is written `-`. The correlation id is NEVER shortened: it is the key that finds a request across layers. Line breaks in `body` are written `\n`. A value is written bare when it is a number, a boolean, or a string with no space, `"`, `=` or control character; any other value is written as JSON (a quoted string, an array). When `tenavu.logger` is enabled for DEBUG, `tenavu.content` and `tenavu.payload` follow, each on a line of its own indented by four spaces, as `content=<JSON>` and `payload=<JSON>`.
+
+```text
+2026-12-02T10:15:30.123Z INFO server.start Order received correlation_id=3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f trace_id=4bf92f3577b34da6a3ce929d0e0e4736 span_id=00f067aa0ba902b7 otel.event.name=orders.order_received tenavu.flow.name=post:\orders:orders-config http.request.method=POST http.route=/orders tenavu.client.id=8f2c41d07a9e4b6c http.request.body.size=412 tenavu.media_type=application/json tenavu.masked_fields=["content.customer.email"]
+```
+
+The operation's `target` always gets the `json` rendering. In the `text` rendering, a connector also puts every field of the event into the log4j2 thread context (MDC) while it writes the line, with the same keys and the values as text (a nested value or an array as JSON), and then restores the thread context as it was, so that a runtime exporting logs over OTLP gets the fields as attributes without parsing the line.
+
+**OpenTelemetry in the runtime.** Mule [4.11+](https://docs.mulesoft.com/mule-runtime/4.11/otel-support) exports logs over OTLP: the message becomes the Body and every MDC entry becomes an attribute, with its key unchanged. Measured on Mule CE 4.11.0 standalone (2026-12-04): every value arrives as a string (`severity_number` is `"9"`), the runtime adds attributes of its own (`correlationId`, `processorPath`, `thread.id`, `thread.name`), and the resource's `service.name` is the runtime's (`mule-container`), so the application's name is the record attribute `service.name`. MuleSoft documents at most 128 attributes per record and 16 KB per attribute. Mule 4.9 and 4.10 do not export logs; a collector reads the `json` line and moves the fields as in the table.
 
 ## 2. Data policy
 
@@ -247,7 +286,7 @@ A called-system error with no response status (no answer arrived) is decided by 
 
 **Lookup order:** application table (exact type, then `*:IDENTIFIER`), default table (exact type, then `*:IDENTIFIER`), `ANY`. An application may change status, slug, `title` and `detail` of any row and add rows for its own types (`ORDERS:NOT_FOUND` → 404); the floor does not change. An application row keyed by an error type applies whenever the error has that type, whatever the response status, and is consulted before the default rows that match on status.
 
-**In the log:** the error connector logs an event with `tenavu.trace_point: EXCEPTION`, ERROR for 5xx and WARN for 4xx, `error.type` (the Mule type), `http.response.status_code`, `tenavu.problem.type` and a masked `exception.message`; `exception.stacktrace` only at DEBUG or TRACE.
+**In the log:** the error connector logs an event with `tenavu.trace_point: error` and its fields (section 1, trace points), ERROR for 5xx and WARN for 4xx, plus `http.response.status_code` and `tenavu.problem.type`; `exception.stacktrace` only at DEBUG or TRACE.
 
 ## 4. Audit event
 
@@ -276,7 +315,21 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 - Actor: the client application (`tenavu.audit.client.id`); `user.id` only when the token carries an end user. The `client_secret` NEVER appears (floor).
 - `user.id` is class `personal`. In a log event it is always `[REDACTED]` (section 2); the audit connector's configuration may release it in an audit event.
 - `tenavu.outcome`: `success`, `failure` or `denied`. Goes through the `tenavu.audit` logger.
-- Business events from `audit-logging-lib`: `processStage` → `tenavu.process.stage`, `eventType` → `otel.event.name` with the application's domain (`orders.request_completed`), `outcome` → `tenavu.outcome` in lowercase.
+- Business events from `audit-logging-lib` become trace points and fields of the log event; only domain events keep an `otel.event.name` of the application's own:
+
+| `audit-logging-lib` | tenavu |
+|---|---|
+| `processStage` | `tenavu.process.stage` |
+| `integrationType`: `REST_API`, `REST_CLIENT` and `EXTERNAL_API`, `MESSAGE_QUEUE`, `SCHEDULER`, `EMAIL` | the kind of the trace point: `server.*`; `client.*` with `server.service.name`; `consumer.*` with `messaging.system.name`, or `producer.send`; `consumer.*` with `tenavu.trigger: timer`; `consumer.*` with `tenavu.trigger: email`, or `producer.send` |
+| `FLOW_START`, `REQUEST_RECEIVED`, `CALLBACK_RECEIVED` | `server.start` (or `consumer.start`, by what started the flow) |
+| `FLOW_END`, `REQUEST_COMPLETED`, `CALLBACK_PROCESSED`, `CALLBACK_END` | `server.end` (or `consumer.end`) |
+| `MESSAGE_RECEIVED`, `MESSAGE_PROCESSED` | `consumer.start`, `consumer.end` |
+| `MESSAGE_PUBLISHED` | `producer.send` |
+| `FLOW_ERROR`, `ASYNC_ERROR` (`buildFlowError`, `buildAsyncError`) | `error`, with its fields: `step` becomes `code.file.path`, `code.line.number` and `tenavu.component.path`, `errorType` `error.type`, `errorMessage` `exception.message` |
+| `RECORD_FETCHED`, `RECORD_SKIPPED` and other domain events | `internal` with the application's `otel.event.name` (`orders.record_skipped`) |
+| `outcome` | `tenavu.outcome`: `SUCCESS` and `NO_ERRORS` → `success`, `ERROR` → `failure`, `PARTIAL` and `ERRORS_FOUND` → `partial`, `NOT_FOUND` → `not_found`, `SKIPPED` → `skipped` |
+
+  `CompositeErrors` (errors inside a Salesforce composite response with status 200) is not the logger's: finding them means reading the response body. It belongs to the error connector, as the outcome `partial`.
 
 ## 5. Versioning
 

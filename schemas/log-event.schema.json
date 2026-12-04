@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:log-event:1.0",
   "title": "tenavu log event",
-  "description": "One log event of the tenavu contract 1.0: one line of JSON, flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2 and to the operation's target. Draft, 2026-12-02.",
+  "description": "One log event of the tenavu contract 1.0: one line of JSON, flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2 and to the operation's target. Draft, 2026-12-04.",
   "type": "object",
   "required": [
     "timestamp",
@@ -89,20 +89,53 @@
       "type": "string"
     },
     "tenavu.trace_point": {
-      "description": "Where in the flow the event was logged.",
+      "description": "Where in the flow the event was written, as <kind>.<phase>; the kinds follow OpenTelemetry's SpanKind.",
       "enum": [
-        "START",
-        "END",
-        "BEFORE_REQUEST",
-        "AFTER_REQUEST",
-        "FLOW",
-        "EXCEPTION"
+        "server.start",
+        "server.end",
+        "consumer.start",
+        "consumer.end",
+        "client.start",
+        "client.end",
+        "producer.send",
+        "internal",
+        "error"
       ]
     },
     "tenavu.duration_ms": {
-      "description": "Elapsed time of an outbound call, monotonic clock, truncated to whole milliseconds. Only on the AFTER_REQUEST event; never taken from a caller.",
+      "description": "Elapsed time on a monotonic clock, truncated to whole milliseconds: of the call on client.end and producer.send, of the flow on server.end and consumer.end. Never taken from a caller.",
       "type": "integer",
       "minimum": 0
+    },
+    "tenavu.client.id": {
+      "description": "The calling application on server.start: the value of the request header client_id. Never the client_secret.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tenavu.trigger": {
+      "description": "What started a consumer flow, on consumer.start.",
+      "enum": [
+        "messaging",
+        "timer",
+        "email",
+        "file",
+        "other"
+      ]
+    },
+    "tenavu.connector": {
+      "description": "The XML prefix of the connector that makes an outbound call (http, wsc, jms, anypoint-mq, file, sftp, db...), on client.* and producer.send.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "tenavu.media_type": {
+      "description": "type/subtype, without parameters, of the message payload at that trace point, when the runtime knows it.",
+      "type": "string",
+      "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$"
+    },
+    "tenavu.component.path": {
+      "description": "On error: the path of the processor that failed in its flow (payments-flow/processors/3).",
+      "type": "string",
+      "minLength": 1
     },
     "tenavu.masked_fields": {
       "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
@@ -125,11 +158,11 @@
       "description": "The message payload, after masking. Only at TRACE or DEBUG and only where the environment sets tenavu.payload.enabled=true."
     },
     "tenavu.process.stage": {
-      "description": "Business process stage (from audit-logging-lib processStage).",
+      "description": "Business process stage (audit-logging-lib's processStage).",
       "type": "string"
     },
     "tenavu.outcome": {
-      "description": "Outcome of a business or audit event. Lowercase snake_case; audit events use success, failure or denied.",
+      "description": "Outcome of the flow or of a business or audit event, lowercase snake_case. Base values: success, failure, partial, skipped, not_found, denied; an application may add its own. Audit events use success, failure or denied.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
     },
@@ -302,7 +335,7 @@
       ]
     },
     {
-      "description": "A duration only on the end of an outbound call.",
+      "description": "A duration only on the end of a call or of a flow.",
       "if": {
         "required": [
           "tenavu.duration_ms"
@@ -314,7 +347,12 @@
         ],
         "properties": {
           "tenavu.trace_point": {
-            "const": "AFTER_REQUEST"
+            "enum": [
+              "client.end",
+              "producer.send",
+              "server.end",
+              "consumer.end"
+            ]
           }
         }
       }
