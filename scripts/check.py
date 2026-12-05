@@ -130,6 +130,9 @@ for label, event, valid in [
         ("with 21 calls", {"calls": [{"tenavu.connector": "http"}] * 21}),
         ("with 6 causes", {"error": {"causes": [{"error.type": "A:B"}] * 6}}),
         ("with a count of 0", {"calls_omitted": 0}),
+        ("with an empty call", {"calls": [{}]}),
+        ("with an empty cause", {"error": {"causes": [{}]}}),
+        ("with an empty error", {"error": {}}),
         ("with a stage not normalised", {"stages": ["Card Authorisation"]}),
     ]],
 ]:
@@ -315,7 +318,7 @@ def build_summary(inp):
             stages.append(stage)
         else:
             stages_omitted += 1
-    for call in map(short, inp.get("calls", [])):
+    for call in filter(None, map(short, inp.get("calls", []))):
         if len(calls) < 20:
             calls.append(call)
             continue
@@ -341,7 +344,7 @@ def build_summary(inp):
                 yield location(child)
                 yield from children(child)
 
-        error, causes = location(inp["error"]), list(children(inp["error"]))
+        error, causes = location(inp["error"]), [c for c in children(inp["error"]) if c]
         if causes:
             error["causes"] = causes[:5]
         if len(causes) > 5:
@@ -363,9 +366,17 @@ def summary_drops(summary, drops):
             if not kept:
                 del out[part]
 
+    def drop_causes():
+        error = dict(out.get("error", {}))
+        causes = error.pop("causes", [])
+        if causes:
+            error["causes_omitted"] = error.get("causes_omitted", 0) + len(causes)
+            out["error"] = error
+
     steps = [lambda: drop("stages", lambda _: True),
              lambda: drop("calls", lambda call: "error.type" not in call),
              lambda: drop("calls", lambda _: True),
+             drop_causes,
              out.clear]
     for step in steps[:drops]:
         step()

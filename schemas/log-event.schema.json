@@ -161,7 +161,7 @@
       "maxItems": 50
     },
     "tenavu.truncated": {
-      "description": "true when the event went over the size limit: payload, then content, then the stack trace are dropped, then from the summary its stages, successful calls, other calls and the whole of it, and an event still over the limit is written as it is.",
+      "description": "true when the event went over the size limit: payload, then content, then the stack trace are dropped, then from the summary its stages, successful calls, other calls, the error's causes and the whole of it, and an event still over the limit is written as it is.",
       "type": "boolean"
     },
     "tenavu.content": {
@@ -191,6 +191,7 @@
           "maxItems": 20,
           "items": {
             "type": "object",
+            "minProperties": 1,
             "additionalProperties": false,
             "properties": {
               "tenavu.connector": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "maxLength": 64 },
@@ -221,6 +222,7 @@
               "maxItems": 5,
               "items": {
                 "type": "object",
+                "minProperties": 1,
                 "additionalProperties": false,
                 "properties": {
                   "error.type": { "$ref": "#/$defs/summaryErrorType" },

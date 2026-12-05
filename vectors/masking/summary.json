@@ -65,6 +65,22 @@
       "description": "A number that passes for a PAN would become a string: it is left out.",
       "input": {"attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http", "tenavu.duration_ms": 4111111111111111}]}}},
       "expected": {"masked_fields": ["tenavu.summary"], "attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http"}]}}}
+    },
+    {
+      "id": "summary-masked-error-type",
+      "description": "A masked error.type is no longer one: it is left out, and so is an error left empty.",
+      "input": {
+        "attributes": {
+          "tenavu.summary": {"calls": [{"tenavu.connector": "http", "error.type": "APP:CARD_4111111111111111"}], "error": {"error.type": "APP:CARD_4111111111111111"}}
+        }
+      },
+      "expected": {"masked_fields": ["tenavu.summary"], "attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http"}]}}}
+    },
+    {
+      "id": "summary-stage-empty-after-normalising",
+      "description": "A stage with nothing left after normalising is left out and not counted.",
+      "input": {"attributes": {"tenavu.summary": {"stages": ["---", "charged"]}}},
+      "expected": {"masked_fields": [], "attributes": {"tenavu.summary": {"stages": ["charged"]}}}
     }
   ]
 }
