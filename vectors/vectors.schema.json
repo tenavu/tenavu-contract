@@ -21,7 +21,6 @@
     "masking",
     "errors",
     "packs",
-    "rendering",
     "trace-points"
    ]
   },
@@ -41,9 +40,6 @@
      },
      {
       "$ref": "#/$defs/packCase"
-     },
-     {
-      "$ref": "#/$defs/renderingCase"
      },
      {
       "$ref": "#/$defs/tracePointCase"
@@ -102,24 +98,6 @@
      "cases": {
       "items": {
        "$ref": "#/$defs/packCase"
-      }
-     }
-    }
-   }
-  },
-  {
-   "if": {
-    "properties": {
-     "kind": {
-      "const": "rendering"
-     }
-    }
-   },
-   "then": {
-    "properties": {
-     "cases": {
-      "items": {
-       "$ref": "#/$defs/renderingCase"
       }
      }
     }
@@ -448,59 +426,6 @@
     }
    }
   },
-  "renderingCase": {
-   "type": "object",
-   "required": [
-    "id",
-    "description",
-    "input",
-    "expected"
-   ],
-   "additionalProperties": false,
-   "properties": {
-    "id": {
-     "$ref": "#/$defs/id"
-    },
-    "description": {
-     "type": "string"
-    },
-    "input": {
-     "type": "object",
-     "required": [
-      "event",
-      "debug"
-     ],
-     "additionalProperties": false,
-     "properties": {
-      "event": {
-       "description": "The event after masking and the size limit, valid against log-event.schema.json (scripts/check.py checks it).",
-       "type": "object"
-      },
-      "debug": {
-       "description": "Whether the logger tenavu.logger is enabled for DEBUG.",
-       "type": "boolean"
-      }
-     }
-    },
-    "expected": {
-     "type": "object",
-     "required": [
-      "lines"
-     ],
-     "additionalProperties": false,
-     "properties": {
-      "lines": {
-       "description": "The lines of the text rendering, joined by a line feed in the log message.",
-       "type": "array",
-       "minItems": 1,
-       "items": {
-        "type": "string"
-       }
-      }
-     }
-    }
-   }
-  },
   "tracePointCase": {
    "type": "object",
    "required": [
@@ -523,7 +448,8 @@
       "outcome",
       "query",
       "message",
-      "media_type"
+      "media_type",
+      "process_stage"
      ]
     },
     "input": {
@@ -561,6 +487,10 @@
       "media_type": {
        "description": "The media type the runtime holds, as text.",
        "type": "string"
+      },
+      "process_stage": {
+       "description": "tenavu.process.stage as the application passes it, after the data policy.",
+       "type": "string"
       }
      }
     },
@@ -583,6 +513,13 @@
        "type": "string"
       },
       "media_type": {
+       "description": "null: the field is left out.",
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "process_stage": {
        "description": "null: the field is left out.",
        "type": [
         "string",

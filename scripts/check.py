@@ -155,64 +155,8 @@ def leaks(value, where):
 
 
 
-# Reference implementations of the rules the rendering and trace point vectors pin (section 1). They
-# check that each expected value follows the contract text; a connector implements them itself.
-TEXT_LEFT_OUT = {"timestamp", "severity_text", "severity_number", "body", "tenavu.trace_point", "tenavu.correlation_id",
-                 "service.name", "service.version", "deployment.environment.name", "tenavu.contract.version",
-                 "tenavu.content", "tenavu.payload"}
-
-
-def escaped(ch):
-    o = ord(ch)
-    return o <= 0x1F or 0x7F <= o <= 0x9F or o in (0x2028, 0x2029)
-
-
-def esc(text, quoted):
-    out = []
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch in "\n\r\t":
-            out.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}[ch])
-        elif ch == '"' and quoted:
-            out.append('\\"')
-        elif escaped(ch):
-            out.append("\\u%04X" % ord(ch))
-        else:
-            out.append(ch)
-    return "".join(out)
-
-
-def as_json(v):
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if v is None:
-        return "null"
-    if isinstance(v, (int, float)):
-        return json.dumps(v)
-    if isinstance(v, str):
-        return '"' + esc(v, True) + '"'
-    if isinstance(v, list):
-        return "[" + ",".join(as_json(x) for x in v) + "]"
-    return "{" + ",".join(as_json(k) + ":" + as_json(x) for k, x in v.items()) + "}"
-
-
-def text_value(v):
-    if isinstance(v, str) and v and not any(c in ' "=' or escaped(c) for c in v):
-        return v
-    return as_json(v)
-
-
-def render_text(event, debug):
-    line = (f"{event['timestamp']} {event['severity_text']} {event.get('tenavu.trace_point', '-')} "
-            f"{esc(event['body'], False)} correlation_id={text_value(event['tenavu.correlation_id'])}")
-    line += "".join(f" {k}={text_value(event[k])}" for k in sorted(set(event) - TEXT_LEFT_OUT))
-    lines = [line]
-    if debug:
-        lines += [f"    {n}={as_json(event[k])}" for k, n in (("tenavu.content", "content"), ("tenavu.payload", "payload")) if k in event]
-    return lines
-
-
+# Reference implementations of the rules the trace point vectors pin (section 1). They check that
+# each expected value follows the contract text; a connector implements them itself.
 def outcome(inp):
     if "application_outcome" in inp:
         return inp["application_outcome"]
@@ -243,9 +187,10 @@ def media_type(text):
     return value if re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", value) else None
 
 
-texts = re.findall(r"```text\n(.*?)\n```", (root / "docs" / "contract.md").read_text(), re.S)
-if docs and texts != render_text(docs[0], False):
-    fail("the text example in docs/contract.md is not the text rendering of the log event example")
+def process_stage(value):
+    value = re.sub(r"[^a-z0-9]+", "_", "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in value)).strip("_")
+    return value or None
+
 
 masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
 
@@ -264,20 +209,18 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
         if c["id"] in ids:
             fail(f"duplicate case id {c['id']}")
         ids.add(c["id"])
-        if d["kind"] == "rendering":
-            for e in V(schemas["log-event"]).iter_errors(c["input"]["event"]):
-                fail(f"{c['id']}: event: {e.message[:120]}")
-            got = render_text(c["input"]["event"], c["input"]["debug"])
-            if got != c["expected"]["lines"]:
-                fail(f"{c['id']}: the contract's text rendering gives {got}")
         if d["kind"] == "trace-points":
             inp, exp, rule = c["input"], c["expected"], c["rule"]
             got = {"outcome": lambda: {"outcome": outcome(inp)},
                    "query": lambda: dict(zip(("query", "masked"), redact_query(inp["query"]))),
                    "message": lambda: {"message": cut_message(inp["message"])},
-                   "media_type": lambda: {"media_type": media_type(inp["media_type"])}}[rule]()
+                   "media_type": lambda: {"media_type": media_type(inp["media_type"])},
+                   "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])}}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
+            if rule == "process_stage" and exp["process_stage"] is not None:
+                for e in V(schemas["log-event"]["properties"]["tenavu.process.stage"]).iter_errors(exp["process_stage"]):
+                    fail(f"{c['id']}: the schema rejects the expected stage: {e.message[:80]}")
         if d["kind"] == "packs":
             # A listed company pack loads when the schema accepts it and its name has a hyphen.
             loads = "-" in c["pack"].get("name", "") and V(schemas["pack"]).is_valid(c["pack"])

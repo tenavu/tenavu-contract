@@ -1,7 +1,7 @@
 {
   "contract": "1.0",
   "kind": "trace-points",
-  "description": "Fields a connector derives at a trace point (section 1): the outcome, the query redaction, the cut of exception.message and the media type.",
+  "description": "Fields a connector derives (section 1): the outcome, the query redaction, the cut of exception.message, the media type and the process stage.",
   "cases": [
     {
       "id": "outcome-server-200",
@@ -300,6 +300,215 @@
       },
       "expected": {
         "media_type": null
+      }
+    },
+    {
+      "id": "process-stage-upper-snake",
+      "description": "audit-logging-lib's form: upper case with underscores is folded to lower case.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "CARD_AUTHORISATION"
+      },
+      "expected": {
+        "process_stage": "card_authorisation"
+      }
+    },
+    {
+      "id": "process-stage-already-snake",
+      "description": "A value already in lowercase snake_case is kept.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "card_authorisation"
+      },
+      "expected": {
+        "process_stage": "card_authorisation"
+      }
+    },
+    {
+      "id": "process-stage-spaces",
+      "description": "A space becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Card Authorisation"
+      },
+      "expected": {
+        "process_stage": "card_authorisation"
+      }
+    },
+    {
+      "id": "process-stage-hyphen",
+      "description": "A hyphen becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "card-authorisation"
+      },
+      "expected": {
+        "process_stage": "card_authorisation"
+      }
+    },
+    {
+      "id": "process-stage-runs-and-ends",
+      "description": "A run of other characters becomes one underscore, and underscores at either end are removed.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "  __Card -- Authorisation!! "
+      },
+      "expected": {
+        "process_stage": "card_authorisation"
+      }
+    },
+    {
+      "id": "process-stage-camel-case",
+      "description": "camelCase is not split: only the letters A-Z are folded.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "cardAuthorisation"
+      },
+      "expected": {
+        "process_stage": "cardauthorisation"
+      }
+    },
+    {
+      "id": "process-stage-digits",
+      "description": "Digits are kept, also at the start.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "3DS_Check"
+      },
+      "expected": {
+        "process_stage": "3ds_check"
+      }
+    },
+    {
+      "id": "process-stage-non-ascii",
+      "description": "A letter outside A-Z is another character: it is not folded and becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Autorização_Cartão"
+      },
+      "expected": {
+        "process_stage": "autoriza_o_cart_o"
+      }
+    },
+    {
+      "id": "process-stage-dotted",
+      "description": "A dot becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "payments.capture"
+      },
+      "expected": {
+        "process_stage": "payments_capture"
+      }
+    },
+    {
+      "id": "process-stage-masked",
+      "description": "A value the data policy replaced is normalised like any other.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "[REDACTED]"
+      },
+      "expected": {
+        "process_stage": "redacted"
+      }
+    },
+    {
+      "id": "process-stage-masked-in-part",
+      "description": "A value the data policy masked in part is normalised like any other.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Stage for [REDACTED]"
+      },
+      "expected": {
+        "process_stage": "stage_for_redacted"
+      }
+    },
+    {
+      "id": "process-stage-last4",
+      "description": "A value masked by last4 keeps its last four digits.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "************1111"
+      },
+      "expected": {
+        "process_stage": "1111"
+      }
+    },
+    {
+      "id": "process-stage-kelvin-sign",
+      "description": "Only A-Z are folded: the Kelvin sign U+212A, which a Unicode lower-casing folds to k, becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "KYC"
+      },
+      "expected": {
+        "process_stage": "yc"
+      }
+    },
+    {
+      "id": "process-stage-dotted-capital-i",
+      "description": "Only A-Z are folded: U+0130, which a Unicode lower-casing turns into i and a combining dot, becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "İSTANBUL"
+      },
+      "expected": {
+        "process_stage": "stanbul"
+      }
+    },
+    {
+      "id": "process-stage-hash",
+      "description": "A value masked by hash is normalised like any other.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "hmac:0123456789abcdef0123456789abcdef"
+      },
+      "expected": {
+        "process_stage": "hmac_0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "id": "process-stage-decomposed",
+      "description": "No Unicode normalisation: the decomposed form of Autorização gives another value than the composed one.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Autorização"
+      },
+      "expected": {
+        "process_stage": "autorizac_a_o"
+      }
+    },
+    {
+      "id": "process-stage-no-ascii",
+      "description": "A value with no ASCII letter or digit is left out.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "支払い"
+      },
+      "expected": {
+        "process_stage": null
+      }
+    },
+    {
+      "id": "process-stage-empty",
+      "description": "A value that is empty after normalising is left out.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "--"
+      },
+      "expected": {
+        "process_stage": null
+      }
+    },
+    {
+      "id": "process-stage-blank",
+      "description": "An empty value is left out.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": ""
+      },
+      "expected": {
+        "process_stage": null
       }
     }
   ]
