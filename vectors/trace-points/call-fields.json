@@ -659,6 +659,29 @@
           "exception.message": "Could not connect to the service."
         }
       }
+    },
+    {
+      "id": "call-jms-consume-business-key-property",
+      "description": "The business key's property is not a field of a call.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "jms",
+          "operation": "consume",
+          "attributes_own": true,
+          "attributes": {
+            "user_properties": {
+              "tenavu_business_key": "ORD-1"
+            }
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms"
+        }
+      }
     }
   ]
 }
