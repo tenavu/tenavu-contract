@@ -161,14 +161,81 @@
       "maxItems": 50
     },
     "tenavu.truncated": {
-      "description": "true when the event went over the size limit: payload, then content, then the stack trace are dropped, and an event still over the limit is written as it is.",
+      "description": "true when the event went over the size limit: payload, then content, then the stack trace are dropped, then from the summary its stages, successful calls, other calls and the whole of it, and an event still over the limit is written as it is.",
       "type": "boolean"
     },
     "tenavu.content": {
-      "description": "What the application chose to log, after masking. One of the two nested values of the event."
+      "description": "What the application chose to log, after masking. One of the three nested values of the event."
     },
     "tenavu.payload": {
       "description": "The message payload, after masking. Only at TRACE or DEBUG and only where the environment sets tenavu.payload.enabled=true."
+    },
+    "tenavu.summary": {
+      "description": "On server.end and consumer.end: the stages, calls and error of the execution, after the data policy. No message and no stack trace. Only tenavu.connector and error.type have a maxLength: masking can lengthen the other strings, and a masked one of these two no longer fits its pattern, so it is left out.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+          }
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tenavu.connector": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "maxLength": 64 },
+              "server.service.name": { "type": "string", "minLength": 1 },
+              "tenavu.duration_ms": { "type": "integer", "minimum": 0 },
+              "error.type": { "$ref": "#/$defs/summaryErrorType" },
+              "tenavu.component.path": { "type": "string", "minLength": 1 },
+              "code.file.path": { "type": "string", "minLength": 1 },
+              "code.line.number": { "type": "integer", "minimum": 1 },
+              "http.response.status_code": { "type": "integer", "minimum": 100, "maximum": 599 },
+              "db.response.status_code": { "type": "string", "minLength": 1 },
+              "rpc.status_code": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "error": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "error.type": { "$ref": "#/$defs/summaryErrorType" },
+            "tenavu.component.path": { "type": "string", "minLength": 1 },
+            "code.file.path": { "type": "string", "minLength": 1 },
+            "code.line.number": { "type": "integer", "minimum": 1 },
+            "causes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "error.type": { "$ref": "#/$defs/summaryErrorType" },
+                  "tenavu.component.path": { "type": "string", "minLength": 1 },
+                  "code.file.path": { "type": "string", "minLength": 1 },
+                  "code.line.number": { "type": "integer", "minimum": 1 }
+                }
+              }
+            },
+            "causes_omitted": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "stages_omitted": { "type": "integer", "minimum": 1 },
+        "calls_omitted": { "type": "integer", "minimum": 1 }
+      }
     },
     "tenavu.process.stage": {
       "description": "Business process stage (audit-logging-lib's processStage), lowercase snake_case: the connector normalises what the application passes.",
@@ -353,6 +420,13 @@
     }
   },
   "additionalProperties": false,
+  "$defs": {
+    "summaryErrorType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$",
+      "maxLength": 64
+    }
+  },
   "allOf": [
     {
       "description": "Floor: payload and stack trace never at INFO or above.",
@@ -522,6 +596,27 @@
             "enum": [
               "client.end",
               "producer.send",
+              "server.end",
+              "consumer.end"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "description": "A summary only on the end of a flow.",
+      "if": {
+        "required": [
+          "tenavu.summary"
+        ]
+      },
+      "then": {
+        "required": [
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "enum": [
               "server.end",
               "consumer.end"
             ]

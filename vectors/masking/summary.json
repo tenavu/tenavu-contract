@@ -1,0 +1,70 @@
+{
+  "contract": "1.0",
+  "kind": "masking",
+  "description": "Data policy vectors: tenavu.summary.",
+  "cases": [
+    {
+      "id": "summary-secret-in-peer",
+      "description": "The floor reaches a string of the summary; masked_fields has the one path.",
+      "input": {"attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http", "server.service.name": "payments 4111 1111 1111 1111"}]}}},
+      "expected": {
+        "masked_fields": ["tenavu.summary"],
+        "attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http", "server.service.name": "payments ************1111"}]}}
+      }
+    },
+    {
+      "id": "summary-stage-normalised-after-masking",
+      "description": "A detector runs on the stage as given, and the result is then normalised.",
+      "input": {"attributes": {"tenavu.summary": {"stages": ["Notify ops@example.com"]}}},
+      "expected": {"masked_fields": ["tenavu.summary"], "attributes": {"tenavu.summary": {"stages": ["notify_redacted"]}}}
+    },
+    {
+      "id": "summary-strict-leaves-it",
+      "description": "Strict mode, fields rules and names never reach the summary.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "fields": [{"name": "server.service.name", "class": "personal"}, {"name": "stages", "class": "personal"}]
+      },
+      "input": {
+        "attributes": {
+          "tenavu.summary": {
+            "stages": ["card_authorisation"],
+            "calls": [
+              {
+                "tenavu.connector": "http",
+                "server.service.name": "payments-api",
+                "tenavu.duration_ms": 12,
+                "http.response.status_code": 201,
+                "code.line.number": 31
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "tenavu.summary": {
+            "stages": ["card_authorisation"],
+            "calls": [
+              {
+                "tenavu.connector": "http",
+                "server.service.name": "payments-api",
+                "tenavu.duration_ms": 12,
+                "http.response.status_code": 201,
+                "code.line.number": 31
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "summary-pan-as-number",
+      "description": "A number that passes for a PAN would become a string: it is left out.",
+      "input": {"attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http", "tenavu.duration_ms": 4111111111111111}]}}},
+      "expected": {"masked_fields": ["tenavu.summary"], "attributes": {"tenavu.summary": {"calls": [{"tenavu.connector": "http"}]}}}
+    }
+  ]
+}
