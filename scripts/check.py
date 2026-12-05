@@ -334,8 +334,11 @@ def never_written(call):
 def automatic_points(operation):
     """The trace points of an automatic call, from the table of "Automatic events"."""
     prefix, element = operation.split(":")
-    section = (root / "docs" / "contract.md").read_text().split("| Connector | `client.start` and `client.end` |", 1)[1]
-    for row in section.split("\n\n", 1)[0].splitlines()[2:]:
+    parts = (root / "docs" / "contract.md").read_text().split("| Connector | `client.start` and `client.end` |", 1)
+    if len(parts) != 2:
+        fail("docs/contract.md: the table of automatic calls is not found")
+        return []
+    for row in parts[1].split("\n\n", 1)[0].splitlines()[2:]:
         cells = [c.strip() for c in row.strip("|").split("|")]
         if prefix in re.findall(r"`([^`]+)`", cells[0]):
             if element in re.findall(r"`([^`]+)`", cells[1]):

@@ -204,6 +204,130 @@
       "expected": {
         "kind": "consumer"
       }
+    },
+    {
+      "id": "automatic-vm-publish",
+      "description": "A VM publish is a producer.send.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "vm:publish"
+      },
+      "expected": {
+        "points": [
+          "producer.send"
+        ]
+      }
+    },
+    {
+      "id": "automatic-anypoint-mq-publish",
+      "description": "A publish to Anypoint MQ is a producer.send.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "anypoint-mq:publish"
+      },
+      "expected": {
+        "points": [
+          "producer.send"
+        ]
+      }
+    },
+    {
+      "id": "automatic-vm-consume",
+      "description": "A consume is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "vm:consume"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-jms-publish-consume",
+      "description": "A publish that waits for the answer is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "jms:publish-consume"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-db-query-single",
+      "description": "A single row query is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "db:query-single"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-db-stored-procedure",
+      "description": "A stored procedure is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "db:stored-procedure"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-db-execute-script",
+      "description": "A script is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "db:execute-script"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-file-write",
+      "description": "A file write is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "file:write"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-sftp-create-directory",
+      "description": "Creating a directory on a server is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "sftp:create-directory"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
     }
   ]
 }
