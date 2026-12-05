@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:log-event:1.0",
   "title": "tenavu log event",
-  "description": "One log event of the tenavu contract 1.0: flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2, in the rendering the environment chooses, and as JSON to the operation's target. Draft, 2026-12-04.",
+  "description": "One log event of the tenavu contract 1.0: flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2 as one line of JSON and to the operation's target. Draft, 2026-12-04.",
   "type": "object",
   "required": [
     "timestamp",
@@ -158,8 +158,9 @@
       "description": "The message payload, after masking. Only at TRACE or DEBUG and only where the environment sets tenavu.payload.enabled=true."
     },
     "tenavu.process.stage": {
-      "description": "Business process stage (audit-logging-lib's processStage).",
-      "type": "string"
+      "description": "Business process stage (audit-logging-lib's processStage), lowercase snake_case: the connector normalises what the application passes.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
     },
     "tenavu.outcome": {
       "description": "Outcome of the flow or of a business or audit event, lowercase snake_case. Base values: success, failure, partial, skipped, not_found, denied; an application may add its own. Audit events use success, failure or denied.",
