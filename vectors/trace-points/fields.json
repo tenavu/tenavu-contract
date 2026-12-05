@@ -413,6 +413,50 @@
       }
     },
     {
+      "id": "process-stage-masked-in-part",
+      "description": "A value the data policy masked in part is normalised like any other.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Stage for [REDACTED]"
+      },
+      "expected": {
+        "process_stage": "stage_for_redacted"
+      }
+    },
+    {
+      "id": "process-stage-last4",
+      "description": "A value masked by last4 keeps its last four digits.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "************1111"
+      },
+      "expected": {
+        "process_stage": "1111"
+      }
+    },
+    {
+      "id": "process-stage-kelvin-sign",
+      "description": "Only A-Z are folded: the Kelvin sign U+212A, which a Unicode lower-casing folds to k, becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "KYC"
+      },
+      "expected": {
+        "process_stage": "yc"
+      }
+    },
+    {
+      "id": "process-stage-dotted-capital-i",
+      "description": "Only A-Z are folded: U+0130, which a Unicode lower-casing turns into i and a combining dot, becomes an underscore.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "İSTANBUL"
+      },
+      "expected": {
+        "process_stage": "stanbul"
+      }
+    },
+    {
       "id": "process-stage-empty",
       "description": "A value that is empty after normalising is left out.",
       "rule": "process_stage",

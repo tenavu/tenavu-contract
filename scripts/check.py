@@ -218,6 +218,9 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])}}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
+            if rule == "process_stage" and exp["process_stage"] is not None:
+                for e in V(schemas["log-event"]["properties"]["tenavu.process.stage"]).iter_errors(exp["process_stage"]):
+                    fail(f"{c['id']}: the schema rejects the expected stage: {e.message[:80]}")
         if d["kind"] == "packs":
             # A listed company pack loads when the schema accepts it and its name has a hyphen.
             loads = "-" in c["pack"].get("name", "") and V(schemas["pack"]).is_valid(c["pack"])
