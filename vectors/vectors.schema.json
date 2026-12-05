@@ -450,6 +450,9 @@
       "message",
       "media_type",
       "process_stage",
+      "outcome_category",
+      "business_key",
+      "business_key_sent",
       "call"
      ]
     },
@@ -476,6 +479,18 @@
       },
       "application_outcome": {
        "type": "string"
+      },
+      "outcome": {
+       "description": "tenavu.outcome as written.",
+       "type": "string"
+      },
+      "application_category": {
+       "description": "The category the application gave.",
+       "type": "string"
+      },
+      "business_key": {
+       "description": "The business key as the application gives it or the caller sent it.",
+       "type": ["string", "number", "boolean", "object", "array"]
       },
       "query": {
        "description": "url.query as received, without the ?.",
@@ -660,6 +675,18 @@
      "properties": {
       "outcome": {
        "type": "string"
+      },
+      "outcome_category": {
+       "description": "null: the field is left out.",
+       "enum": ["business", "technical", null]
+      },
+      "business_key": {
+       "description": "null: the field is left out.",
+       "type": ["string", "null"]
+      },
+      "sent": {
+       "description": "null: nothing is sent.",
+       "type": ["string", "null"]
       },
       "query": {
        "type": "string"

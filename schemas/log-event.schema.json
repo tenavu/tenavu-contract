@@ -88,6 +88,19 @@
       "description": "The flow that logged the event.",
       "type": "string"
     },
+    "tenavu.api.layer": {
+      "description": "The API-led layer of the application, from the property tenavu.api.layer.",
+      "enum": [
+        "experience",
+        "process",
+        "system"
+      ]
+    },
+    "tenavu.business.key": {
+      "description": "The record the execution is about, given by the application or received from the caller, after the data policy.",
+      "type": "string",
+      "minLength": 1
+    },
     "tenavu.trace_point": {
       "description": "Where in the flow the event was written, as <kind>.<phase>; the kinds follow OpenTelemetry's SpanKind.",
       "enum": [
@@ -166,6 +179,13 @@
       "description": "Outcome of the flow or of a business or audit event, lowercase snake_case. Base values: success, failure, partial, skipped, not_found, denied; an application may add its own. Audit events use success, failure or denied.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "tenavu.outcome_category": {
+      "description": "Who has to act on an execution that did not succeed.",
+      "enum": [
+        "business",
+        "technical"
+      ]
     },
     "tenavu.problem.type": {
       "description": "The Problem Details type sent to the caller.",
@@ -572,6 +592,33 @@
         "properties": {
           "otel.event.name": {
             "const": "tenavu.audit"
+          }
+        }
+      }
+    },
+    {
+      "description": "An outcome category only on the end of a flow that did not succeed.",
+      "if": {
+        "required": [
+          "tenavu.outcome_category"
+        ]
+      },
+      "then": {
+        "required": [
+          "tenavu.trace_point",
+          "tenavu.outcome"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "enum": [
+              "server.end",
+              "consumer.end"
+            ]
+          },
+          "tenavu.outcome": {
+            "not": {
+              "const": "success"
+            }
           }
         }
       }

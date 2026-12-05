@@ -1,7 +1,7 @@
 {
   "contract": "1.0",
   "kind": "trace-points",
-  "description": "Fields a connector derives (section 1): the outcome, the query redaction, the cut of exception.message, the media type and the process stage.",
+  "description": "Fields a connector derives (section 1): the outcome, the query redaction, the cut of exception.message, the media type the process stage, the outcome category and the business key, as written and as sent on.",
   "cases": [
     {
       "id": "outcome-server-200",
@@ -509,6 +509,552 @@
       },
       "expected": {
         "process_stage": null
+      }
+    },
+    {
+      "id": "category-success",
+      "description": "A success has no category.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "success",
+        "error": false,
+        "status": 200
+      },
+      "expected": {
+        "outcome_category": null
+      }
+    },
+    {
+      "id": "category-success-given",
+      "description": "A category given for a success is not written.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "success",
+        "error": false,
+        "status": 200,
+        "application_category": "business"
+      },
+      "expected": {
+        "outcome_category": null
+      }
+    },
+    {
+      "id": "category-400",
+      "description": "A rejected request is business.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 400
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-422",
+      "description": "422 is business.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 422
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-401",
+      "description": "401 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 401
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-403",
+      "description": "403 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 403
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-407",
+      "description": "407 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 407
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-408",
+      "description": "408 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 408
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-429",
+      "description": "429 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 429
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-500",
+      "description": "A status from 500 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 500
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-504",
+      "description": "A timeout answered as 504 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 504
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-not-found",
+      "description": "not_found is business.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "not_found",
+        "error": false,
+        "status": 404
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-denied-403",
+      "description": "The application's denied is business, whatever the status.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "denied",
+        "error": false,
+        "status": 403
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-own-outcome",
+      "description": "An outcome of the application's own is business.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "payment_declined",
+        "error": false,
+        "status": 200
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-failure-200",
+      "description": "A failure answered below 400 is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": false,
+        "status": 200
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-consumer-failure",
+      "description": "A consumer that failed is technical.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "consumer.end",
+        "outcome": "failure",
+        "error": true
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "category-consumer-skipped",
+      "description": "A message skipped is business.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "consumer.end",
+        "outcome": "skipped",
+        "error": false
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-application-wins",
+      "description": "The application's category is kept.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 500,
+        "application_category": "business"
+      },
+      "expected": {
+        "outcome_category": "business"
+      }
+    },
+    {
+      "id": "category-application-other",
+      "description": "Another value from the application is ignored.",
+      "rule": "outcome_category",
+      "input": {
+        "trace_point": "server.end",
+        "outcome": "failure",
+        "error": true,
+        "status": 500,
+        "application_category": "timeout"
+      },
+      "expected": {
+        "outcome_category": "technical"
+      }
+    },
+    {
+      "id": "business-key-string",
+      "description": "A string is kept.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "ORD-1042"
+      },
+      "expected": {
+        "business_key": "ORD-1042"
+      }
+    },
+    {
+      "id": "business-key-trim",
+      "description": "ASCII white space at the ends is removed.",
+      "rule": "business_key",
+      "input": {
+        "business_key": " ORD-1042\t"
+      },
+      "expected": {
+        "business_key": "ORD-1042"
+      }
+    },
+    {
+      "id": "business-key-number",
+      "description": "A number is its plain decimal string.",
+      "rule": "business_key",
+      "input": {
+        "business_key": 1042
+      },
+      "expected": {
+        "business_key": "1042"
+      }
+    },
+    {
+      "id": "business-key-empty",
+      "description": "An empty value is left out.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "  "
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-128",
+      "description": "128 code points are kept.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+      },
+      "expected": {
+        "business_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+      }
+    },
+    {
+      "id": "business-key-129",
+      "description": "A longer value is left out, never cut.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-object",
+      "description": "An object is left out.",
+      "rule": "business_key",
+      "input": {
+        "business_key": {
+          "id": 1
+        }
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-array",
+      "description": "An array is left out.",
+      "rule": "business_key",
+      "input": {
+        "business_key": [
+          1
+        ]
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-sent-plain",
+      "description": "An identifier is sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "ORD-1042"
+      },
+      "expected": {
+        "sent": "ORD-1042"
+      }
+    },
+    {
+      "id": "business-key-sent-newline",
+      "description": "A value that could add a header line is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "A\r\nx-admin: 1"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-non-ascii",
+      "description": "A value outside printable ASCII is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "pedido-ção"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-email",
+      "description": "A value a detector matches is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "jane@example.com"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-card",
+      "description": "A card number is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "4111111111111111"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-too-long",
+      "description": "A value left out of the event is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-boolean",
+      "description": "A boolean is its name.",
+      "rule": "business_key",
+      "input": {
+        "business_key": true
+      },
+      "expected": {
+        "business_key": "true"
+      }
+    },
+    {
+      "id": "business-key-fraction",
+      "description": "A number with a fraction is left out.",
+      "rule": "business_key",
+      "input": {
+        "business_key": 1.5
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-vertical-tab",
+      "description": "A vertical tab is not removed.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "\u000bA"
+      },
+      "expected": {
+        "business_key": "\u000bA"
+      }
+    },
+    {
+      "id": "business-key-128-astral",
+      "description": "The limit counts code points.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": {
+        "business_key": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "id": "business-key-129-astral",
+      "description": "129 code points are too long.",
+      "rule": "business_key",
+      "input": {
+        "business_key": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": {
+        "business_key": null
+      }
+    },
+    {
+      "id": "business-key-sent-digits",
+      "description": "Ten digits are no detector of the core.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "2026120501"
+      },
+      "expected": {
+        "sent": "2026120501"
+      }
+    },
+    {
+      "id": "business-key-sent-iban-shaped",
+      "description": "An IBAN shape that fails its checksum is sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "GB00ABCD12345678901234"
+      },
+      "expected": {
+        "sent": "GB00ABCD12345678901234"
+      }
+    },
+    {
+      "id": "business-key-sent-iban",
+      "description": "An IBAN is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "GB82WEST12345698765432"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-jwt",
+      "description": "A token is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-ip",
+      "description": "An IP address is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "192.168.10.20"
+      },
+      "expected": {
+        "sent": null
+      }
+    },
+    {
+      "id": "business-key-sent-phone",
+      "description": "A phone number is not sent.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "+447911123456"
+      },
+      "expected": {
+        "sent": null
       }
     }
   ]

@@ -56,6 +56,15 @@ for label, event, valid in cases:
 # The trace points of 1.0 draft before 2026-12-04 are gone, and the fields a trace point fills are typed.
 for label, extra, valid in [
     ("old trace point", {"tenavu.trace_point": "START"}, False),
+    ("api layer", {"tenavu.api.layer": "process"}, True),
+    ("api layer in another case", {"tenavu.api.layer": "Process"}, False),
+    ("business key", {"tenavu.business.key": "ORD-1"}, True),
+    ("empty business key", {"tenavu.business.key": ""}, False),
+    ("numeric business key", {"tenavu.business.key": 1}, False),
+    ("category of a failed flow", {"tenavu.trace_point": "server.end", "tenavu.outcome": "failure", "tenavu.outcome_category": "technical"}, True),
+    ("category of a success", {"tenavu.trace_point": "server.end", "tenavu.outcome": "success", "tenavu.outcome_category": "business"}, False),
+    ("category without an outcome", {"tenavu.trace_point": "server.end", "tenavu.outcome_category": "business"}, False),
+    ("category on server.start", {"tenavu.trace_point": "server.start", "tenavu.outcome": "failure", "tenavu.outcome_category": "business"}, False),
     ("trigger", {"tenavu.trigger": "timer"}, True),
     ("unknown trigger", {"tenavu.trigger": "cron"}, False),
     ("connector", {"tenavu.connector": "anypoint-mq"}, True),
@@ -192,6 +201,47 @@ def outcome(inp):
     return "failure" if inp["error"] else "success"
 
 
+def outcome_category(inp):
+    if inp["outcome"] == "success":
+        return None
+    if inp.get("application_category") in ("business", "technical"):
+        return inp["application_category"]
+    if inp["outcome"] != "failure":
+        return "business"
+    status = inp.get("status")
+    if status is not None and 400 <= status <= 499 and status not in (401, 403, 407, 408, 429):
+        return "business"
+    return "technical"
+
+
+def business_key(value):
+    if isinstance(value, bool):
+        value = "true" if value else "false"
+    elif isinstance(value, int):
+        value = str(value)
+    if not isinstance(value, str):
+        return None
+    value = value.strip(" \t\n\r\f")
+    return value if 0 < len(value) <= 128 else None
+
+
+def iban_ok(text):
+    return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
+
+
+def business_key_sent(value):
+    value = business_key(value)
+    if value is None or not all(" " <= c <= "~" for c in value) or holds_pan(value):
+        return None
+    for name, pattern in compiled.items():
+        detector = name.split("[")[0]
+        if detector in ("jwt", "bearer", "basic", "pem_private_key", "phone_e164", "email", "ip_address") and pattern.search(value):
+            return None
+        if detector == "iban" and any(iban_ok(m.group(0)) for m in pattern.finditer(value)):
+            return None
+    return value
+
+
 def redact_query(query):
     pieces, masked = [], False
     for piece in query.split("&"):
@@ -301,6 +351,9 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
         if d["kind"] == "trace-points":
             inp, exp, rule = c["input"], c["expected"], c["rule"]
             got = {"outcome": lambda: {"outcome": outcome(inp)},
+                   "outcome_category": lambda: {"outcome_category": outcome_category(inp)},
+                   "business_key": lambda: {"business_key": business_key(inp["business_key"])},
+                   "business_key_sent": lambda: {"sent": business_key_sent(inp["business_key"])},
                    "query": lambda: dict(zip(("query", "masked"), redact_query(inp["query"]))),
                    "message": lambda: {"message": cut_message(inp["message"])},
                    "media_type": lambda: {"media_type": media_type(inp["media_type"])},
