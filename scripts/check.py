@@ -91,6 +91,12 @@ for label, extra, valid in [
     ("message of a SOAP fault", {"tenavu.trace_point": "error", "error.type": "WSC:SOAP_FAULT", "exception.message": "x"}, False),
     ("message of another WSC error", {"tenavu.trace_point": "error", "error.type": "WSC:CONNECTIVITY", "exception.message": "x"}, True),
     ("DB error without a message", {"tenavu.trace_point": "error", "error.type": "DB:QUERY_EXECUTION"}, True),
+    ("stack trace of a DB error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                   "error.type": "DB:QUERY_EXECUTION", "exception.stacktrace": "x"}, False),
+    ("stack trace of a SOAP fault", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                     "error.type": "WSC:SOAP_FAULT", "exception.stacktrace": "x"}, False),
+    ("stack trace of another error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                      "error.type": "HTTP:NOT_FOUND", "exception.stacktrace": "x"}, True),
     ("message of a DB error on client.end", {"tenavu.trace_point": "client.end", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, True),
 ]:
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
@@ -224,7 +230,8 @@ def call_fields(call):
             out["exception.message"] = cut_message(err["description"])
         return out
     if tp == "producer.send":
-        return out
+        # Its own row's messaging.system.name, and none of the fields per connector.
+        return {"messaging.system.name": call["connector"]}
     conn, op = call.get("connector"), call.get("operation")
     if conn == "jms" and op == "consume":
         out["messaging.system.name"] = "jms"

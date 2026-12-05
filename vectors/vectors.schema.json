@@ -627,7 +627,29 @@
           }
          }
         }
-       }
+       },
+       "allOf": [
+        {
+         "if": {
+          "properties": {
+           "trace_point": {
+            "const": "error"
+           }
+          }
+         },
+         "then": {
+          "required": [
+           "error"
+          ]
+         },
+         "else": {
+          "required": [
+           "connector",
+           "operation"
+          ]
+         }
+        }
+       ]
       }
      }
     },

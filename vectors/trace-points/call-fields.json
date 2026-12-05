@@ -403,7 +403,7 @@
     },
     {
       "id": "call-jms-publish-stale",
-      "description": "A publish writes producer.send, which carries no field per connector; jms:publish also leaves the previous call's attributes, which are not read.",
+      "description": "A publish writes producer.send: its own messaging.system.name and no field per connector; jms:publish also leaves the previous call's attributes, which are not read.",
       "rule": "call",
       "input": {
         "call": {
@@ -417,7 +417,9 @@
         }
       },
       "expected": {
-        "fields": {}
+        "fields": {
+          "messaging.system.name": "jms"
+        }
       }
     },
     {

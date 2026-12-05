@@ -362,7 +362,7 @@
       }
     },
     {
-      "description": "No exception.message on error for a DB error or a SOAP fault: their descriptions repeat row values, the statement or the fault's reason.",
+      "description": "No exception.message or exception.stacktrace on error for a DB error or a SOAP fault: their messages repeat row values, the statement or the fault's reason, and a stack trace prints them.",
       "if": {
         "required": [
           "tenavu.trace_point",
@@ -378,11 +378,22 @@
         }
       },
       "then": {
-        "not": {
-          "required": [
-            "exception.message"
-          ]
-        }
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "exception.message"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "exception.stacktrace"
+              ]
+            }
+          }
+        ]
       }
     },
     {
