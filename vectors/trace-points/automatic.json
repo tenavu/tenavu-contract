@@ -1,0 +1,209 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "Automatic events (section 1): which operations are calls or publishes, and the kind of a flow by its source.",
+  "cases": [
+    {
+      "id": "automatic-http-request",
+      "description": "An HTTP request is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "http:request"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-http-static",
+      "description": "Serving a file is not a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "http:load-static-resource"
+      },
+      "expected": {
+        "points": []
+      }
+    },
+    {
+      "id": "automatic-wsc-consume",
+      "description": "A SOAP call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "wsc:consume"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-db-select",
+      "description": "A select is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "db:select"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-db-bulk-insert",
+      "description": "A bulk insert is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "db:bulk-insert"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-jms-publish",
+      "description": "A publish is a producer.send.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "jms:publish"
+      },
+      "expected": {
+        "points": [
+          "producer.send"
+        ]
+      }
+    },
+    {
+      "id": "automatic-jms-ack",
+      "description": "An acknowledgement is not a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "jms:ack"
+      },
+      "expected": {
+        "points": []
+      }
+    },
+    {
+      "id": "automatic-vm-publish-consume",
+      "description": "A publish that waits for the answer is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "vm:publish-consume"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-anypoint-mq-consume",
+      "description": "A consume is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "anypoint-mq:consume"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-anypoint-mq-nack",
+      "description": "A negative acknowledgement is not a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "anypoint-mq:nack"
+      },
+      "expected": {
+        "points": []
+      }
+    },
+    {
+      "id": "automatic-file-read",
+      "description": "A file read is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "file:read"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-sftp-rename",
+      "description": "A rename on a server is a call.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "sftp:rename"
+      },
+      "expected": {
+        "points": [
+          "client.start",
+          "client.end"
+        ]
+      }
+    },
+    {
+      "id": "automatic-unlisted-connector",
+      "description": "A connector not in the table has none.",
+      "rule": "automatic_call",
+      "input": {
+        "operation": "salesforce:query"
+      },
+      "expected": {
+        "points": []
+      }
+    },
+    {
+      "id": "automatic-source-http",
+      "description": "An HTTP listener starts a server flow.",
+      "rule": "automatic_source",
+      "input": {
+        "source": "http:listener"
+      },
+      "expected": {
+        "kind": "server"
+      }
+    },
+    {
+      "id": "automatic-source-vm",
+      "description": "A VM listener starts a consumer flow.",
+      "rule": "automatic_source",
+      "input": {
+        "source": "vm:listener"
+      },
+      "expected": {
+        "kind": "consumer"
+      }
+    },
+    {
+      "id": "automatic-source-scheduler",
+      "description": "A scheduler starts a consumer flow.",
+      "rule": "automatic_source",
+      "input": {
+        "source": "mule:scheduler"
+      },
+      "expected": {
+        "kind": "consumer"
+      }
+    }
+  ]
+}

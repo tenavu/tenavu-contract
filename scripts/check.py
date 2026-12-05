@@ -331,6 +331,19 @@ def never_written(call):
     return [v for v in values if v]
 
 
+def automatic_points(operation):
+    """The trace points of an automatic call, from the table of "Automatic events"."""
+    prefix, element = operation.split(":")
+    section = (root / "docs" / "contract.md").read_text().split("| Connector | `client.start` and `client.end` |", 1)[1]
+    for row in section.split("\n\n", 1)[0].splitlines()[2:]:
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        if prefix in re.findall(r"`([^`]+)`", cells[0]):
+            if element in re.findall(r"`([^`]+)`", cells[1]):
+                return ["client.start", "client.end"]
+            return ["producer.send"] if element in re.findall(r"`([^`]+)`", cells[2]) else []
+    return []
+
+
 masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
 
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
@@ -358,7 +371,9 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "message": lambda: {"message": cut_message(inp["message"])},
                    "media_type": lambda: {"media_type": media_type(inp["media_type"])},
                    "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])},
-                   "call": lambda: {"fields": call_fields(inp["call"])}}[rule]()
+                   "call": lambda: {"fields": call_fields(inp["call"])},
+                   "automatic_call": lambda: {"points": automatic_points(inp["operation"])},
+                   "automatic_source": lambda: {"kind": "server" if inp["source"] == "http:listener" else "consumer"}}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
             if rule == "call":

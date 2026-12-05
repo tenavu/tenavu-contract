@@ -453,7 +453,9 @@
       "outcome_category",
       "business_key",
       "business_key_sent",
-      "call"
+      "call",
+      "automatic_call",
+      "automatic_source"
      ]
     },
     "input": {
@@ -490,7 +492,13 @@
       },
       "business_key": {
        "description": "The business key as the application gives it or the caller sent it.",
-       "type": ["string", "number", "boolean", "object", "array"]
+       "type": [
+        "string",
+        "number",
+        "boolean",
+        "object",
+        "array"
+       ]
       },
       "query": {
        "description": "url.query as received, without the ?.",
@@ -665,6 +673,16 @@
          }
         }
        ]
+      },
+      "operation": {
+       "description": "A connector operation as prefix:element, for automatic calls.",
+       "type": "string",
+       "pattern": "^[a-z-]+:[a-z-]+$"
+      },
+      "source": {
+       "description": "The source of a flow as prefix:element.",
+       "type": "string",
+       "pattern": "^[a-z-]+:[a-z-]+$"
       }
      }
     },
@@ -678,15 +696,25 @@
       },
       "outcome_category": {
        "description": "null: the field is left out.",
-       "enum": ["business", "technical", null]
+       "enum": [
+        "business",
+        "technical",
+        null
+       ]
       },
       "business_key": {
        "description": "null: the field is left out.",
-       "type": ["string", "null"]
+       "type": [
+        "string",
+        "null"
+       ]
       },
       "sent": {
        "description": "null: nothing is sent.",
-       "type": ["string", "null"]
+       "type": [
+        "string",
+        "null"
+       ]
       },
       "query": {
        "type": "string"
@@ -722,6 +750,24 @@
          "boolean"
         ]
        }
+      },
+      "points": {
+       "description": "The trace points an automatic call of the operation writes.",
+       "type": "array",
+       "items": {
+        "enum": [
+         "client.start",
+         "client.end",
+         "producer.send"
+        ]
+       }
+      },
+      "kind": {
+       "description": "The kind of the automatic start and end of a flow with this source.",
+       "enum": [
+        "server",
+        "consumer"
+       ]
       }
      }
     }
