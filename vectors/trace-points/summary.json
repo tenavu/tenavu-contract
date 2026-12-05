@@ -1,0 +1,458 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "tenavu.summary (section 1, summary): how it is built and limited, and the order of its drops for size.",
+  "cases": [
+    {
+      "id": "summary-nothing-to-say",
+      "description": "No stage, call or error: no summary.",
+      "rule": "summary",
+      "input": {"recorded": {}},
+      "expected": {"summary": null}
+    },
+    {
+      "id": "summary-repeated-stage",
+      "description": "A stage equal to the one before it is counted once; the same stage later is another one.",
+      "rule": "summary",
+      "input": {"recorded": {"stages": ["received", "received", "charged", "received"]}},
+      "expected": {"summary": {"stages": ["received", "charged", "received"]}}
+    },
+    {
+      "id": "summary-stage-limit",
+      "description": "The first 20 stages are kept and the rest counted.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "stages": [
+            "step_1",
+            "step_2",
+            "step_3",
+            "step_4",
+            "step_5",
+            "step_6",
+            "step_7",
+            "step_8",
+            "step_9",
+            "step_10",
+            "step_11",
+            "step_12",
+            "step_13",
+            "step_14",
+            "step_15",
+            "step_16",
+            "step_17",
+            "step_18",
+            "step_19",
+            "step_20",
+            "step_21",
+            "step_22"
+          ]
+        }
+      },
+      "expected": {
+        "summary": {
+          "stages": [
+            "step_1",
+            "step_2",
+            "step_3",
+            "step_4",
+            "step_5",
+            "step_6",
+            "step_7",
+            "step_8",
+            "step_9",
+            "step_10",
+            "step_11",
+            "step_12",
+            "step_13",
+            "step_14",
+            "step_15",
+            "step_16",
+            "step_17",
+            "step_18",
+            "step_19",
+            "step_20"
+          ],
+          "stages_omitted": 2
+        }
+      }
+    },
+    {
+      "id": "summary-late-failed-call",
+      "description": "Past 20 calls, a failed one drops the latest successful one and goes last.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "calls": [
+            {"tenavu.connector": "http", "code.line.number": 1},
+            {"tenavu.connector": "http", "code.line.number": 2},
+            {"tenavu.connector": "http", "code.line.number": 3},
+            {"tenavu.connector": "http", "code.line.number": 4},
+            {"tenavu.connector": "http", "code.line.number": 5},
+            {"tenavu.connector": "http", "code.line.number": 6},
+            {"tenavu.connector": "http", "code.line.number": 7},
+            {"tenavu.connector": "http", "code.line.number": 8},
+            {"tenavu.connector": "http", "code.line.number": 9},
+            {"tenavu.connector": "http", "code.line.number": 10},
+            {"tenavu.connector": "http", "code.line.number": 11},
+            {"tenavu.connector": "http", "code.line.number": 12},
+            {"tenavu.connector": "http", "code.line.number": 13},
+            {"tenavu.connector": "http", "code.line.number": 14},
+            {"tenavu.connector": "http", "code.line.number": 15},
+            {"tenavu.connector": "http", "code.line.number": 16},
+            {"tenavu.connector": "http", "code.line.number": 17},
+            {"tenavu.connector": "http", "code.line.number": 18},
+            {"tenavu.connector": "http", "code.line.number": 19},
+            {"tenavu.connector": "http", "code.line.number": 20},
+            {"tenavu.connector": "http", "code.line.number": 21},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 22}
+          ]
+        }
+      },
+      "expected": {
+        "summary": {
+          "calls": [
+            {"tenavu.connector": "http", "code.line.number": 1},
+            {"tenavu.connector": "http", "code.line.number": 2},
+            {"tenavu.connector": "http", "code.line.number": 3},
+            {"tenavu.connector": "http", "code.line.number": 4},
+            {"tenavu.connector": "http", "code.line.number": 5},
+            {"tenavu.connector": "http", "code.line.number": 6},
+            {"tenavu.connector": "http", "code.line.number": 7},
+            {"tenavu.connector": "http", "code.line.number": 8},
+            {"tenavu.connector": "http", "code.line.number": 9},
+            {"tenavu.connector": "http", "code.line.number": 10},
+            {"tenavu.connector": "http", "code.line.number": 11},
+            {"tenavu.connector": "http", "code.line.number": 12},
+            {"tenavu.connector": "http", "code.line.number": 13},
+            {"tenavu.connector": "http", "code.line.number": 14},
+            {"tenavu.connector": "http", "code.line.number": 15},
+            {"tenavu.connector": "http", "code.line.number": 16},
+            {"tenavu.connector": "http", "code.line.number": 17},
+            {"tenavu.connector": "http", "code.line.number": 18},
+            {"tenavu.connector": "http", "code.line.number": 19},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 22}
+          ],
+          "calls_omitted": 2
+        }
+      }
+    },
+    {
+      "id": "summary-long-strings",
+      "description": "A path over 256 code points and another string over 64 are left out, never cut; a stage left out is counted.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "stages": ["sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"],
+          "calls": [
+            {
+              "tenavu.connector": "http",
+              "server.service.name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+              "tenavu.component.path": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+              "code.file.path": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "code.line.number": 3
+            }
+          ]
+        }
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 1,
+          "calls": [
+            {
+              "tenavu.connector": "http",
+              "code.file.path": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "code.line.number": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "summary-causes",
+      "description": "Child errors, nested ones included, are the causes: at most 5, and no description.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.line.number": 1,
+            "description": "never written",
+            "children": [
+              {
+                "error.type": "MULE:COMPOSITE_ROUTING",
+                "code.line.number": 2,
+                "children": [{"error.type": "APP:FAILED", "code.line.number": 3}, {"error.type": "APP:FAILED", "code.line.number": 4}]
+              },
+              {"error.type": "APP:FAILED", "code.line.number": 5},
+              {"error.type": "APP:FAILED", "code.line.number": 6},
+              {"error.type": "APP:FAILED", "code.line.number": 7},
+              {"error.type": "APP:FAILED", "code.line.number": 8}
+            ]
+          }
+        }
+      },
+      "expected": {
+        "summary": {
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.line.number": 1,
+            "causes": [
+              {"error.type": "MULE:COMPOSITE_ROUTING", "code.line.number": 2},
+              {"error.type": "APP:FAILED", "code.line.number": 3},
+              {"error.type": "APP:FAILED", "code.line.number": 4},
+              {"error.type": "APP:FAILED", "code.line.number": 5},
+              {"error.type": "APP:FAILED", "code.line.number": 6}
+            ],
+            "causes_omitted": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "summary-failed-call-no-successful",
+      "description": "Past 20 calls with no successful one kept, a failed call is counted.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "calls": [
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 1},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 2},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 3},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 4},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 5},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 6},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 7},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 8},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 9},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 10},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 11},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 12},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 13},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 14},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 15},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 16},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 17},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 18},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 19},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 21}
+          ]
+        }
+      },
+      "expected": {
+        "summary": {
+          "calls": [
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 1},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 2},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 3},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 4},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 5},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 6},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 7},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 8},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 9},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 10},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 11},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 12},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 13},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 14},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 15},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 16},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 17},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 18},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 19},
+            {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}
+          ],
+          "calls_omitted": 1
+        }
+      }
+    },
+    {
+      "id": "summary-only-counts",
+      "description": "A summary may hold nothing but a count.",
+      "rule": "summary",
+      "input": {"recorded": {"stages": ["sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"]}},
+      "expected": {"summary": {"stages_omitted": 1}}
+    },
+    {
+      "id": "summary-long-error-fields",
+      "description": "The limits hold for the error too; a cause left with nothing is left out and not counted.",
+      "rule": "summary",
+      "input": {
+        "recorded": {
+          "error": {
+            "error.type": "APP:EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+            "tenavu.component.path": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+            "code.line.number": 7,
+            "children": [{"error.type": "APP:EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"}]
+          }
+        }
+      },
+      "expected": {"summary": {"error": {"code.line.number": 7}}}
+    },
+    {
+      "id": "summary-size-stages",
+      "description": "Size takes the stages first.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received", "charged"],
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        },
+        "drops": 1
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 2,
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        }
+      }
+    },
+    {
+      "id": "summary-size-successful-calls",
+      "description": "Then the successful calls.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received", "charged"],
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        },
+        "drops": 2
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 2,
+          "calls": [{"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "calls_omitted": 1,
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        }
+      }
+    },
+    {
+      "id": "summary-size-other-calls",
+      "description": "Then the other calls.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received", "charged"],
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        },
+        "drops": 3
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 2,
+          "calls_omitted": 2,
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        }
+      }
+    },
+    {
+      "id": "summary-size-causes",
+      "description": "Then the causes; the error's own location stays.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received", "charged"],
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        },
+        "drops": 4
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 2,
+          "calls_omitted": 2,
+          "error": {"error.type": "MULE:COMPOSITE_ROUTING", "code.file.path": "orders.xml", "code.line.number": 30, "causes_omitted": 1}
+        }
+      }
+    },
+    {
+      "id": "summary-size-whole",
+      "description": "Last, the whole summary.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received", "charged"],
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}, {"tenavu.connector": "http", "error.type": "HTTP:TIMEOUT", "code.line.number": 20}],
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}]
+          }
+        },
+        "drops": 5
+      },
+      "expected": {"summary": null}
+    },
+    {
+      "id": "summary-size-adds-to-counts",
+      "description": "A drop adds to a count already there.",
+      "rule": "summary_size",
+      "input": {
+        "summary": {
+          "stages": ["received"],
+          "stages_omitted": 3,
+          "calls": [{"tenavu.connector": "http", "code.line.number": 10}],
+          "calls_omitted": 5,
+          "error": {
+            "error.type": "MULE:COMPOSITE_ROUTING",
+            "code.file.path": "orders.xml",
+            "code.line.number": 30,
+            "causes": [{"error.type": "HTTP:TIMEOUT", "code.file.path": "orders.xml", "code.line.number": 20}],
+            "causes_omitted": 2
+          }
+        },
+        "drops": 4
+      },
+      "expected": {
+        "summary": {
+          "stages_omitted": 4,
+          "calls_omitted": 6,
+          "error": {"error.type": "MULE:COMPOSITE_ROUTING", "code.file.path": "orders.xml", "code.line.number": 30, "causes_omitted": 3}
+        }
+      }
+    }
+  ]
+}

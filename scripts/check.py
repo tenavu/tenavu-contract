@@ -27,12 +27,13 @@ for name, s in schemas.items():
     except Exception as e:  # noqa: BLE001
         fail(f"schema {name}: {e}")
 
-# Examples in docs/contract.md, in the order they appear: log event, policy, pack, problem, audit event.
+# Examples in docs/contract.md, in the order they appear: log event, end with a summary, policy, pack,
+# problem, audit event.
 blocks = re.findall(r"```(json|yaml)\n(.*?)```", (root / "docs" / "contract.md").read_text(), re.S)
 docs = [json.loads(b) if k == "json" else yaml.safe_load(b) for k, b in blocks]
-if len(docs) != 5:
-    fail(f"docs/contract.md has {len(docs)} examples, expected 5")
-for kind, doc in zip(["log-event", "policy", "pack", "problem", "log-event"], docs):
+if len(docs) != 6:
+    fail(f"docs/contract.md has {len(docs)} examples, expected 6")
+for kind, doc in zip(["log-event", "log-event", "policy", "pack", "problem", "log-event"], docs):
     errs = list(V(schemas[kind]).iter_errors(doc))
     if errs:
         fail(f"docs/contract.md example for {kind}: {errs[0].message[:120]}")
@@ -111,6 +112,33 @@ for label, extra, valid in [
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
         fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
 
+# A summary is accepted only on the end of a flow, with nothing outside its shape.
+end = docs[1] if len(docs) > 1 else {}
+summary = end.get("tenavu.summary", {})
+for label, event, valid in [
+    ("on consumer.end", dict(end, **{"tenavu.trace_point": "consumer.end"}), True),
+    ("on client.end", dict(docs[0] if docs else {}, **{"tenavu.trace_point": "client.end", "tenavu.summary": summary}), False),
+    ("on internal", dict(docs[0] if docs else {}, **{"tenavu.trace_point": "internal", "tenavu.summary": summary}), False),
+    ("without a trace point", {k: v for k, v in end.items() if k not in ("tenavu.trace_point", "tenavu.duration_ms", "tenavu.outcome_category")}, False),
+    *[(label, dict(end, **{"tenavu.summary": value}), False) for label, value in [
+        ("empty", {}),
+        ("with a message", {"error": {"error.type": "MULE:EXPRESSION", "exception.message": "x"}}),
+        ("with a message in a call", {"calls": [{"exception.message": "x"}]}),
+        ("with a message in a cause", {"error": {"causes": [{"exception.message": "x"}]}}),
+        ("with another part", {"messages": ["x"]}),
+        ("with 21 stages", {"stages": ["a"] * 21}),
+        ("with 21 calls", {"calls": [{"tenavu.connector": "http"}] * 21}),
+        ("with 6 causes", {"error": {"causes": [{"error.type": "A:B"}] * 6}}),
+        ("with a count of 0", {"calls_omitted": 0}),
+        ("with an empty call", {"calls": [{}]}),
+        ("with an empty cause", {"error": {"causes": [{}]}}),
+        ("with an empty error", {"error": {}}),
+        ("with a stage not normalised", {"stages": ["Card Authorisation"]}),
+    ]],
+]:
+    if V(schemas["log-event"]).is_valid(event) != valid:
+        fail(f"tenavu.summary {label}: expected {'valid' if valid else 'invalid'}")
+
 # The packs shipped in packs/ validate, and the pack shown in the document is the same file.
 for f in sorted((root / "packs").glob("*.yaml")):
     pk = yaml.safe_load(f.read_text())
@@ -118,7 +146,7 @@ for f in sorted((root / "packs").glob("*.yaml")):
         fail(f"{f.name}: {e.message[:120]}")
     if pk.get("name") != f.stem or "-" in f.stem:
         fail(f"{f.name}: a shipped pack is named as its file, with no hyphen")
-    if f.name == "uk.yaml" and len(docs) > 2 and docs[2] != pk:
+    if f.name == "uk.yaml" and len(docs) > 3 and docs[3] != pk:
         fail("the pack shown in docs/contract.md differs from packs/uk.yaml")
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}
 
@@ -268,6 +296,93 @@ def process_stage(value):
     return value or None
 
 
+SUMMARY_LOCATION = ("error.type", "tenavu.component.path", "code.file.path", "code.line.number")
+
+
+def short(fields):
+    """The values as given that fit their length limit; a longer string is left out, never cut."""
+    return {k: v for k, v in fields.items()
+            if not isinstance(v, str) or len(v) <= (256 if k in ("tenavu.component.path", "code.file.path") else 64)}
+
+
+def build_summary(inp):
+    """tenavu.summary before the data policy, from what one execution recorded (section 1, summary)."""
+    stages, calls, out = [], [], {}
+    stages_omitted = calls_omitted = 0
+    previous = None
+    for stage in inp.get("stages", []):
+        if stage == previous:
+            continue
+        previous = stage
+        if len(stage) <= 64 and len(stages) < 20:
+            stages.append(stage)
+        else:
+            stages_omitted += 1
+    for call in filter(None, map(short, inp.get("calls", []))):
+        if len(calls) < 20:
+            calls.append(call)
+            continue
+        calls_omitted += 1
+        successful = [i for i, kept in enumerate(calls) if "error.type" not in kept]
+        if "error.type" in call and successful:
+            del calls[successful[-1]]
+            calls.append(call)
+    if stages:
+        out["stages"] = stages
+    if stages_omitted:
+        out["stages_omitted"] = stages_omitted
+    if calls:
+        out["calls"] = calls
+    if calls_omitted:
+        out["calls_omitted"] = calls_omitted
+    if "error" in inp:
+        def location(error):
+            return short({k: error[k] for k in SUMMARY_LOCATION if k in error})
+
+        def children(error):
+            for child in error.get("children", []):
+                yield location(child)
+                yield from children(child)
+
+        error, causes = location(inp["error"]), [c for c in children(inp["error"]) if c]
+        if causes:
+            error["causes"] = causes[:5]
+        if len(causes) > 5:
+            error["causes_omitted"] = len(causes) - 5
+        if error:
+            out["error"] = error
+    return out or None
+
+
+def summary_drops(summary, drops):
+    """The summary after the first `drops` size steps, those of "Size" after the stack trace."""
+    out = dict(summary)
+
+    def drop(part, gone):
+        kept = [x for x in out.get(part, []) if not gone(x)]
+        if len(kept) < len(out.get(part, [])):
+            out[f"{part}_omitted"] = out.get(f"{part}_omitted", 0) + len(out[part]) - len(kept)
+            out[part] = kept
+            if not kept:
+                del out[part]
+
+    def drop_causes():
+        error = dict(out.get("error", {}))
+        causes = error.pop("causes", [])
+        if causes:
+            error["causes_omitted"] = error.get("causes_omitted", 0) + len(causes)
+            out["error"] = error
+
+    steps = [lambda: drop("stages", lambda _: True),
+             lambda: drop("calls", lambda call: "error.type" not in call),
+             lambda: drop("calls", lambda _: True),
+             drop_causes,
+             out.clear]
+    for step in steps[:drops]:
+        step()
+    return out or None
+
+
 def usable(status):
     return isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599
 
@@ -348,6 +463,7 @@ def automatic_points(operation):
 
 
 masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
+summary_schema = V({**schemas["log-event"]["properties"]["tenavu.summary"], "$defs": schemas["log-event"]["$defs"]})
 
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
 try:
@@ -376,9 +492,16 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])},
                    "call": lambda: {"fields": call_fields(inp["call"])},
                    "automatic_call": lambda: {"points": automatic_points(inp["operation"])},
-                   "automatic_source": lambda: {"kind": "server" if inp["source"] == "http:listener" else "consumer"}}[rule]()
+                   "automatic_source": lambda: {"kind": "server" if inp["source"] == "http:listener" else "consumer"},
+                   "summary": lambda: {"summary": build_summary(inp["recorded"])},
+                   "summary_size": lambda: {"summary": summary_drops(inp["summary"], inp["drops"])}}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
+            if rule in ("summary", "summary_size"):
+                for value in (inp.get("summary"), exp["summary"]):
+                    if value is not None:
+                        for e in summary_schema.iter_errors(value):
+                            fail(f"{c['id']}: the schema rejects the summary: {e.message[:80]}")
             if rule == "call":
                 # The expected fields fit the event schema at their trace point, and hold nothing the call never writes.
                 event = dict(docs[0], **{"tenavu.trace_point": inp["call"]["trace_point"]}, **exp["fields"]) if docs else {}
@@ -437,6 +560,10 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                     fail(f"{c['id']}: masked path {path} is not in the input")
             for e in masked_paths.iter_errors(c["expected"]["masked_fields"]):
                 fail(f"{c['id']}: masked_fields does not fit the event schema: {e.message[:120]}")
+            masked_summary = c["expected"].get("attributes", {}).get("tenavu.summary")
+            if masked_summary is not None:
+                for e in summary_schema.iter_errors(masked_summary):
+                    fail(f"{c['id']}: the schema rejects the expected summary: {e.message[:80]}")
             for section in ("content", "payload"):
                 for leak in leaks(c["expected"].get(section), section):
                     fail(f"{c['id']}: expected output still holds {leak}")
