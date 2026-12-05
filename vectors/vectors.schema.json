@@ -505,6 +505,7 @@
          "enum": [
           "client.start",
           "client.end",
+          "producer.send",
           "error"
          ]
         },
@@ -521,7 +522,7 @@
          "type": "string"
         },
         "attributes_own": {
-         "description": "Whether the message's attributes after the call are the call's own; false when the operation left the previous call's attributes in place.",
+         "description": "Whether the message's attributes after the call are the call's own; false when the operation left the previous call's attributes in place. Absent means false: the attributes are not read.",
          "type": "boolean"
         },
         "attributes": {
@@ -675,7 +676,50 @@
       }
      }
     }
-   }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "call"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "call"
+        ]
+       },
+       "expected": {
+        "required": [
+         "fields"
+        ]
+       }
+      }
+     },
+     "else": {
+      "properties": {
+       "input": {
+        "not": {
+         "required": [
+          "call"
+         ]
+        }
+       },
+       "expected": {
+        "not": {
+         "required": [
+          "fields"
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
   }
  }
 }

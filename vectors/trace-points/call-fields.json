@@ -367,6 +367,7 @@
       },
       "expected": {
         "fields": {
+          "messaging.system.name": "jms",
           "messaging.destination.name": "orders.in",
           "messaging.message.id": "ID:broker-1-42",
           "tenavu.messaging.redelivered": true,
@@ -393,6 +394,7 @@
       },
       "expected": {
         "fields": {
+          "messaging.system.name": "jms",
           "messaging.destination.name": "orders.in",
           "messaging.message.id": "ID:broker-1-43",
           "tenavu.messaging.redelivered": false
@@ -401,11 +403,11 @@
     },
     {
       "id": "call-jms-publish-stale",
-      "description": "jms:publish leaves the previous call's attributes: they are not read as its own.",
+      "description": "A publish writes producer.send, which carries no field per connector; jms:publish also leaves the previous call's attributes, which are not read.",
       "rule": "call",
       "input": {
         "call": {
-          "trace_point": "client.end",
+          "trace_point": "producer.send",
           "connector": "jms",
           "operation": "publish",
           "attributes_own": false,
@@ -514,6 +516,145 @@
       "expected": {
         "fields": {
           "exception.message": "HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404)."
+        }
+      }
+    },
+    {
+      "id": "call-http-success-not-own",
+      "description": "Attributes that are not the call's own are not read, whatever they hold.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-wsc-connectivity",
+      "description": "A SOAP call that fails without a fault gives only the system.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "wsc",
+          "operation": "consume",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          },
+          "error": {
+            "type": "WSC:CONNECTIVITY",
+            "description": "Could not connect to the service."
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap"
+        }
+      }
+    },
+    {
+      "id": "call-db-bulk-update",
+      "description": "A bulk operation gives no affected rows; its element name is kept as written.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "bulk-update",
+          "attributes_own": false,
+          "result": {
+            "affected_rows": 4
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "bulk-update"
+        }
+      }
+    },
+    {
+      "id": "call-sftp-write-stale",
+      "description": "sftp:write leaves the previous call's attributes: nothing is read from them.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "sftp",
+          "operation": "write",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200,
+            "size": 10
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-jms-consume-start",
+      "description": "messaging.system.name is known before a consume; its destination is not.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.start",
+          "connector": "jms",
+          "operation": "consume"
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms"
+        }
+      }
+    },
+    {
+      "id": "call-error-soap-fault",
+      "description": "On error, a SOAP fault's description, its reason, is left out of exception.message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "WSC:SOAP_FAULT",
+            "description": "Customer Jane Doe not found",
+            "fault_reason": "Customer Jane Doe not found"
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-wsc-other",
+      "description": "On error, another WSC error keeps its description.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "WSC:CONNECTIVITY",
+            "description": "Could not connect to the service."
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "exception.message": "Could not connect to the service."
         }
       }
     }

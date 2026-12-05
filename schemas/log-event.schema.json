@@ -362,6 +362,30 @@
       }
     },
     {
+      "description": "No exception.message on error for a DB error or a SOAP fault: their descriptions repeat row values, the statement or the fault's reason.",
+      "if": {
+        "required": [
+          "tenavu.trace_point",
+          "error.type"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "const": "error"
+          },
+          "error.type": {
+            "pattern": "^(DB:|WSC:SOAP_FAULT$)"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "exception.message"
+          ]
+        }
+      }
+    },
+    {
       "description": "A file's path, name or directory never at INFO or above.",
       "if": {
         "anyOf": [

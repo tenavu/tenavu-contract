@@ -87,6 +87,11 @@ for label, extra, valid in [
     ("file path at WARN", {"severity_text": "WARN", "severity_number": 13, "file.path": "/data/in/a.txt"}, False),
     ("file directory at INFO", {"file.directory": "/data/in"}, False),
     ("file name at DEBUG", {"severity_text": "DEBUG", "severity_number": 5, "file.name": "a.txt"}, True),
+    ("message of a DB error", {"tenavu.trace_point": "error", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, False),
+    ("message of a SOAP fault", {"tenavu.trace_point": "error", "error.type": "WSC:SOAP_FAULT", "exception.message": "x"}, False),
+    ("message of another WSC error", {"tenavu.trace_point": "error", "error.type": "WSC:CONNECTIVITY", "exception.message": "x"}, True),
+    ("DB error without a message", {"tenavu.trace_point": "error", "error.type": "DB:QUERY_EXECUTION"}, True),
+    ("message of a DB error on client.end", {"tenavu.trace_point": "client.end", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, True),
 ]:
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
         fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
@@ -215,10 +220,14 @@ def call_fields(call):
     """The fields per connector (section 1) and exception.message on error, for one call."""
     tp, err, out = call["trace_point"], call.get("error"), {}
     if tp == "error":
-        if err["type"].split(":")[0] != "DB" and "description" in err:
+        if err["type"].split(":")[0] != "DB" and err["type"] != "WSC:SOAP_FAULT" and "description" in err:
             out["exception.message"] = cut_message(err["description"])
         return out
+    if tp == "producer.send":
+        return out
     conn, op = call.get("connector"), call.get("operation")
+    if conn == "jms" and op == "consume":
+        out["messaging.system.name"] = "jms"
     if conn == "wsc":
         out["rpc.system.name"] = "soap"
     if conn == "db":
