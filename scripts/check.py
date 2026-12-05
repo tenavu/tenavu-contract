@@ -208,7 +208,7 @@ def outcome_category(inp):
         return inp["application_category"]
     if inp["outcome"] != "failure":
         return "business"
-    status = inp.get("status")
+    status = inp.get("status") if inp["trace_point"] == "server.end" else None
     if status is not None and 400 <= status <= 499 and status not in (401, 403, 407, 408, 429):
         return "business"
     return "technical"
@@ -217,8 +217,8 @@ def outcome_category(inp):
 def business_key(value):
     if isinstance(value, bool):
         value = "true" if value else "false"
-    elif isinstance(value, int):
-        value = str(value)
+    elif isinstance(value, int) or isinstance(value, float) and value.is_integer():
+        value = str(int(value))
     if not isinstance(value, str):
         return None
     value = value.strip(" \t\n\r\f")
