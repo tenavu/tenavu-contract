@@ -457,6 +457,39 @@
       }
     },
     {
+      "id": "process-stage-hash",
+      "description": "A value masked by hash is normalised like any other.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "hmac:0123456789abcdef0123456789abcdef"
+      },
+      "expected": {
+        "process_stage": "hmac_0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "id": "process-stage-decomposed",
+      "description": "No Unicode normalisation: the decomposed form of Autorização gives another value than the composed one.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "Autorização"
+      },
+      "expected": {
+        "process_stage": "autorizac_a_o"
+      }
+    },
+    {
+      "id": "process-stage-no-ascii",
+      "description": "A value with no ASCII letter or digit is left out.",
+      "rule": "process_stage",
+      "input": {
+        "process_stage": "支払い"
+      },
+      "expected": {
+        "process_stage": null
+      }
+    },
+    {
       "id": "process-stage-empty",
       "description": "A value that is empty after normalising is left out.",
       "rule": "process_stage",
