@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:log-event:1.0",
   "title": "tenavu log event",
-  "description": "One log event of the tenavu contract 1.0: flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2 as one line of JSON and to the operation's target. Draft, 2026-12-04.",
+  "description": "One log event of the tenavu contract 1.0: flat dotted keys named after the OpenTelemetry semantic conventions, tenavu.* for what is the family's own. The same object goes to log4j2 as one line of JSON and to the operation's target. Draft, 2026-12-05.",
   "type": "object",
   "required": [
     "timestamp",
@@ -205,6 +205,66 @@
     "url.path": {
       "type": "string"
     },
+    "rpc.system.name": {
+      "description": "The RPC system of a call: soap for a wsc call, on client.start and client.end.",
+      "type": "string",
+      "minLength": 1
+    },
+    "rpc.status_code": {
+      "description": "On client.end of a failed wsc call: the local part of the SOAP fault code (Server, Client, Sender, Receiver...).",
+      "type": "string",
+      "minLength": 1
+    },
+    "tenavu.soap.fault.subcode": {
+      "description": "On client.end of a failed wsc call: the local part of the fault's first subcode (SOAP 1.2 only).",
+      "type": "string",
+      "minLength": 1
+    },
+    "db.operation.name": {
+      "description": "The db operation's XML element name as the application wrote it (select, insert, bulk-insert...), on client.start and client.end.",
+      "type": "string",
+      "minLength": 1
+    },
+    "db.response.status_code": {
+      "description": "On client.end of a failed db call: the SQLSTATE of the first SQLException in the error's cause chain.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tenavu.db.vendor_code": {
+      "description": "On client.end of a failed db call: the vendor error code of that SQLException; left out when it is 0.",
+      "type": "integer",
+      "not": {
+        "const": 0
+      }
+    },
+    "tenavu.db.affected_rows": {
+      "description": "On client.end of a db insert, update or delete: the count of rows the statement changed. Never the rows a select returns.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "messaging.destination.name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "messaging.message.id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenavu.messaging.redelivered": {
+      "description": "On client.end of a jms consume: the broker's redelivered flag (JMSRedelivered).",
+      "type": "boolean"
+    },
+    "tenavu.messaging.delivery_count": {
+      "description": "On client.end of a jms consume: the delivery count (JMSXDeliveryCount), when the broker sets it.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "file.size": {
+      "description": "On client.end of a file or sftp read: the file's size in bytes, from its attributes.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "db.query.text": false,
     "error.type": {
       "description": "The Mule error type, NAMESPACE:IDENTIFIER.",
       "type": "string",
@@ -291,6 +351,76 @@
         ]
       },
       "then": {
+        "properties": {
+          "severity_text": {
+            "enum": [
+              "TRACE",
+              "DEBUG"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "description": "No exception.message or exception.stacktrace on error for a DB error or a SOAP fault: their messages repeat row values, the statement or the fault's reason, and a stack trace prints them.",
+      "if": {
+        "required": [
+          "tenavu.trace_point",
+          "error.type"
+        ],
+        "properties": {
+          "tenavu.trace_point": {
+            "const": "error"
+          },
+          "error.type": {
+            "pattern": "^(DB:|WSC:SOAP_FAULT$)"
+          }
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "exception.message"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "exception.stacktrace"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "description": "A file's path, name or directory never at INFO or above.",
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "file.path"
+            ]
+          },
+          {
+            "required": [
+              "file.name"
+            ]
+          },
+          {
+            "required": [
+              "file.directory"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "severity_text"
+        ],
         "properties": {
           "severity_text": {
             "enum": [

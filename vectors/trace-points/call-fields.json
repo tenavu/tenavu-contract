@@ -1,0 +1,664 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "Fields a connector adds per connector on client.start and client.end (section 1, fields per connector), what it never writes, and exception.message on error for a DB error.",
+  "cases": [
+    {
+      "id": "call-http-success",
+      "description": "A successful HTTP call gives its response status.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": true,
+          "attributes": {
+            "status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "http.response.status_code": 200
+        }
+      }
+    },
+    {
+      "id": "call-http-failed-status",
+      "description": "A failed HTTP call gives the status of the response that failed, from the error.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          },
+          "error": {
+            "type": "HTTP:NOT_FOUND",
+            "description": "HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404).",
+            "response_status": 404
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "http.response.status_code": 404
+        }
+      }
+    },
+    {
+      "id": "call-http-refused",
+      "description": "A call that got no response has no status, and the previous call's attributes are not read.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          },
+          "error": {
+            "type": "HTTP:CONNECTIVITY",
+            "description": "HTTP GET on resource 'http://localhost:9999/x' failed: Connection refused."
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-http-status-not-usable",
+      "description": "A status outside 100 to 599 is not written.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": true,
+          "attributes": {
+            "status_code": 42
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-wsc-start",
+      "description": "rpc.system.name is known before a SOAP call.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.start",
+          "connector": "wsc",
+          "operation": "consume"
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap"
+        }
+      }
+    },
+    {
+      "id": "call-wsc-success",
+      "description": "A SOAP call gives the system and its transport's status.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "wsc",
+          "operation": "consume",
+          "attributes_own": true,
+          "attributes": {
+            "transport_status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap",
+          "http.response.status_code": 200
+        }
+      }
+    },
+    {
+      "id": "call-wsc-fault-11",
+      "description": "A SOAP 1.1 fault gives the local part of its code; the reason and detail stay out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "wsc",
+          "operation": "consume",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          },
+          "error": {
+            "type": "WSC:SOAP_FAULT",
+            "description": "Customer Jane Doe not found",
+            "fault_code": "{http://schemas.xmlsoap.org/soap/envelope/}Server",
+            "fault_reason": "Customer Jane Doe not found",
+            "fault_detail": "<detail><customer>Jane Doe</customer></detail>"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap",
+          "rpc.status_code": "Server"
+        }
+      }
+    },
+    {
+      "id": "call-wsc-fault-12-subcode",
+      "description": "A SOAP 1.2 fault gives its code and first subcode, local parts only.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "wsc",
+          "operation": "consume",
+          "attributes_own": false,
+          "error": {
+            "type": "WSC:SOAP_FAULT",
+            "description": "Invalid customer Jane Doe",
+            "fault_code": "{http://www.w3.org/2003/05/soap-envelope}Sender",
+            "fault_subcode": "{urn:acme:faults}InvalidCustomer",
+            "fault_reason": "Invalid customer Jane Doe"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap",
+          "rpc.status_code": "Sender",
+          "tenavu.soap.fault.subcode": "InvalidCustomer"
+        }
+      }
+    },
+    {
+      "id": "call-db-start",
+      "description": "db.operation.name is known before the call, written as the application wrote the element.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.start",
+          "connector": "db",
+          "operation": "bulk-insert",
+          "statement": "INSERT INTO customers (email) VALUES (:email)"
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "bulk-insert"
+        }
+      }
+    },
+    {
+      "id": "call-db-update",
+      "description": "An update gives its operation and the rows it changed; the statement stays out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "update",
+          "statement": "UPDATE customers SET email = 'jane@example.com' WHERE id = 42",
+          "attributes_own": false,
+          "result": {
+            "affected_rows": 3
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "update",
+          "tenavu.db.affected_rows": 3
+        }
+      }
+    },
+    {
+      "id": "call-db-delete-none",
+      "description": "A delete that changed no row gives 0.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "delete",
+          "attributes_own": false,
+          "result": {
+            "affected_rows": 0
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "delete",
+          "tenavu.db.affected_rows": 0
+        }
+      }
+    },
+    {
+      "id": "call-db-select",
+      "description": "A select gives no row count.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "select",
+          "statement": "SELECT * FROM customers",
+          "attributes_own": false
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "select"
+        }
+      }
+    },
+    {
+      "id": "call-db-failed",
+      "description": "A failed insert gives the SQLSTATE and the vendor code; the exception's message, which repeats the row, stays out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "insert",
+          "statement": "INSERT INTO customers (id, email) VALUES (:id, :email)",
+          "attributes_own": false,
+          "error": {
+            "type": "DB:QUERY_EXECUTION",
+            "description": "Unique index or primary key violation: PUBLIC.PRIMARY_KEY_6 ON PUBLIC.CUSTOMERS(ID) VALUES ( /* 1 */ 42, 'Jane Doe' )",
+            "sql_state": "23505",
+            "vendor_code": 23505
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "insert",
+          "db.response.status_code": "23505",
+          "tenavu.db.vendor_code": 23505
+        }
+      }
+    },
+    {
+      "id": "call-db-vendor-zero",
+      "description": "A vendor code of 0 is JDBC's none and is left out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "select",
+          "attributes_own": false,
+          "error": {
+            "type": "DB:CONNECTIVITY",
+            "description": "Connection refused",
+            "sql_state": "08001",
+            "vendor_code": 0
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "select",
+          "db.response.status_code": "08001"
+        }
+      }
+    },
+    {
+      "id": "call-db-bad-syntax",
+      "description": "An error with no SQLException in its chain gives no status; the statement it repeats stays out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "select",
+          "statement": "SELEC * FROM customers WHERE email = 'jane@example.com'",
+          "attributes_own": false,
+          "error": {
+            "type": "DB:BAD_SQL_SYNTAX",
+            "description": "Syntax error in SQL statement \"SELEC * FROM customers WHERE email = 'Jane Doe'\""
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "select"
+        }
+      }
+    },
+    {
+      "id": "call-jms-consume",
+      "description": "A consumed message gives its destination, id, redelivered flag and delivery count; its user properties stay out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "jms",
+          "operation": "consume",
+          "attributes_own": true,
+          "attributes": {
+            "destination": "orders.in",
+            "message_id": "ID:broker-1-42",
+            "redelivered": true,
+            "delivery_count": 2,
+            "user_properties": {
+              "customerEmail": "jane@example.com"
+            }
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms",
+          "messaging.destination.name": "orders.in",
+          "messaging.message.id": "ID:broker-1-42",
+          "tenavu.messaging.redelivered": true,
+          "tenavu.messaging.delivery_count": 2
+        }
+      }
+    },
+    {
+      "id": "call-jms-consume-no-count",
+      "description": "A broker that sets no delivery count gives none.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "jms",
+          "operation": "consume",
+          "attributes_own": true,
+          "attributes": {
+            "destination": "orders.in",
+            "message_id": "ID:broker-1-43",
+            "redelivered": false
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms",
+          "messaging.destination.name": "orders.in",
+          "messaging.message.id": "ID:broker-1-43",
+          "tenavu.messaging.redelivered": false
+        }
+      }
+    },
+    {
+      "id": "call-jms-publish-stale",
+      "description": "A publish writes producer.send: its own messaging.system.name and no field per connector; jms:publish also leaves the previous call's attributes, which are not read.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "producer.send",
+          "connector": "jms",
+          "operation": "publish",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms"
+        }
+      }
+    },
+    {
+      "id": "call-file-read",
+      "description": "A file read gives the size; the path, with a customer's name in it, stays out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "file",
+          "operation": "read",
+          "attributes_own": true,
+          "attributes": {
+            "size": 1024,
+            "path": "/data/in/customer-jane.txt"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "file.size": 1024
+        }
+      }
+    },
+    {
+      "id": "call-sftp-read-empty",
+      "description": "An empty file gives 0.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "sftp",
+          "operation": "read",
+          "attributes_own": true,
+          "attributes": {
+            "size": 0,
+            "path": "/upload/customer-jane.txt"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "file.size": 0
+        }
+      }
+    },
+    {
+      "id": "call-file-write-stale",
+      "description": "file:write leaves the previous HTTP call's attributes: no status is read from them.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "file",
+          "operation": "write",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-db-message",
+      "description": "On error, a DB error's description is left out of exception.message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "DB:QUERY_EXECUTION",
+            "description": "Unique index or primary key violation: PUBLIC.PRIMARY_KEY_6 ON PUBLIC.CUSTOMERS(ID) VALUES ( /* 1 */ 42, 'Jane Doe' )"
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-http-message",
+      "description": "On error, any other error's description is exception.message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "HTTP:NOT_FOUND",
+            "description": "HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404)."
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "exception.message": "HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404)."
+        }
+      }
+    },
+    {
+      "id": "call-http-success-not-own",
+      "description": "Attributes that are not the call's own are not read, whatever they hold.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "http",
+          "operation": "request",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-wsc-connectivity",
+      "description": "A SOAP call that fails without a fault gives only the system.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "wsc",
+          "operation": "consume",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200
+          },
+          "error": {
+            "type": "WSC:CONNECTIVITY",
+            "description": "Could not connect to the service."
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "rpc.system.name": "soap"
+        }
+      }
+    },
+    {
+      "id": "call-db-bulk-update",
+      "description": "A bulk operation gives no affected rows; its element name is kept as written.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "db",
+          "operation": "bulk-update",
+          "attributes_own": false,
+          "result": {
+            "affected_rows": 4
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.operation.name": "bulk-update"
+        }
+      }
+    },
+    {
+      "id": "call-sftp-write-stale",
+      "description": "sftp:write leaves the previous call's attributes: nothing is read from them.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.end",
+          "connector": "sftp",
+          "operation": "write",
+          "attributes_own": false,
+          "attributes": {
+            "status_code": 200,
+            "size": 10
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-jms-consume-start",
+      "description": "messaging.system.name is known before a consume; its destination is not.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "client.start",
+          "connector": "jms",
+          "operation": "consume"
+        }
+      },
+      "expected": {
+        "fields": {
+          "messaging.system.name": "jms"
+        }
+      }
+    },
+    {
+      "id": "call-error-soap-fault",
+      "description": "On error, a SOAP fault's description, its reason, is left out of exception.message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "WSC:SOAP_FAULT",
+            "description": "Customer Jane Doe not found",
+            "fault_reason": "Customer Jane Doe not found"
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-wsc-other",
+      "description": "On error, another WSC error keeps its description.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "WSC:CONNECTIVITY",
+            "description": "Could not connect to the service."
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "exception.message": "Could not connect to the service."
+        }
+      }
+    }
+  ]
+}

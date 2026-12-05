@@ -449,7 +449,8 @@
       "query",
       "message",
       "media_type",
-      "process_stage"
+      "process_stage",
+      "call"
      ]
     },
     "input": {
@@ -491,6 +492,164 @@
       "process_stage": {
        "description": "tenavu.process.stage as the application passes it, after the data policy.",
        "type": "string"
+      },
+      "call": {
+       "description": "What the runtime holds around one call: the connector and operation, whether the message's attributes after the call are the call's own, and what its attributes, result and error carry. Fields the contract says are never written are given here too, to show they stay out.",
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "trace_point"
+       ],
+       "properties": {
+        "trace_point": {
+         "enum": [
+          "client.start",
+          "client.end",
+          "producer.send",
+          "error"
+         ]
+        },
+        "connector": {
+         "description": "tenavu.connector of the call.",
+         "type": "string"
+        },
+        "operation": {
+         "description": "The operation's XML element name as the application wrote it.",
+         "type": "string"
+        },
+        "statement": {
+         "description": "The statement text of a db call (never written).",
+         "type": "string"
+        },
+        "attributes_own": {
+         "description": "Whether the message's attributes after the call are the call's own; false when the operation left the previous call's attributes in place. Absent means false: the attributes are not read.",
+         "type": "boolean"
+        },
+        "attributes": {
+         "description": "What the message's attributes after the call carry.",
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "status_code": {
+           "description": "HTTP response status.",
+           "type": "integer"
+          },
+          "transport_status_code": {
+           "description": "The HTTP status of a SOAP call's transport.",
+           "type": "integer"
+          },
+          "destination": {
+           "type": "string"
+          },
+          "message_id": {
+           "type": "string"
+          },
+          "redelivered": {
+           "type": "boolean"
+          },
+          "delivery_count": {
+           "type": "integer"
+          },
+          "user_properties": {
+           "description": "A JMS message's user properties (never written).",
+           "type": "object",
+           "additionalProperties": {
+            "type": [
+             "string",
+             "integer",
+             "boolean"
+            ]
+           }
+          },
+          "size": {
+           "description": "A file's size in bytes.",
+           "type": "integer"
+          },
+          "path": {
+           "description": "A file's path (never written at INFO).",
+           "type": "string"
+          }
+         }
+        },
+        "result": {
+         "description": "What the call's result carries.",
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "affected_rows": {
+           "type": "integer"
+          }
+         }
+        },
+        "error": {
+         "description": "The error the call raised, or the error being logged on the error trace point.",
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "type"
+         ],
+         "properties": {
+          "type": {
+           "description": "The Mule error type, NAMESPACE:IDENTIFIER.",
+           "type": "string"
+          },
+          "description": {
+           "description": "The error's description after masking.",
+           "type": "string"
+          },
+          "response_status": {
+           "description": "The status of the HTTP response that failed, when one arrived.",
+           "type": "integer"
+          },
+          "sql_state": {
+           "description": "The SQLSTATE of the first SQLException in the cause chain.",
+           "type": "string"
+          },
+          "vendor_code": {
+           "description": "Its vendor error code.",
+           "type": "integer"
+          },
+          "fault_code": {
+           "description": "The SOAP fault code as {namespace}local.",
+           "type": "string"
+          },
+          "fault_subcode": {
+           "description": "The fault's first subcode as {namespace}local.",
+           "type": "string"
+          },
+          "fault_reason": {
+           "description": "The fault's reason (never written).",
+           "type": "string"
+          },
+          "fault_detail": {
+           "description": "The fault's detail (never written).",
+           "type": "string"
+          }
+         }
+        }
+       },
+       "allOf": [
+        {
+         "if": {
+          "properties": {
+           "trace_point": {
+            "const": "error"
+           }
+          }
+         },
+         "then": {
+          "required": [
+           "error"
+          ]
+         },
+         "else": {
+          "required": [
+           "connector",
+           "operation"
+          ]
+         }
+        }
+       ]
       }
      }
     },
@@ -525,10 +684,64 @@
         "string",
         "null"
        ]
+      },
+      "fields": {
+       "description": "Exactly the fields of the per-connector table (and exception.message on error) the connector writes for this call; any other key of that set is left out.",
+       "type": "object",
+       "additionalProperties": {
+        "type": [
+         "string",
+         "integer",
+         "boolean"
+        ]
+       }
       }
      }
     }
-   }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "call"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "call"
+        ]
+       },
+       "expected": {
+        "required": [
+         "fields"
+        ]
+       }
+      }
+     },
+     "else": {
+      "properties": {
+       "input": {
+        "not": {
+         "required": [
+          "call"
+         ]
+        }
+       },
+       "expected": {
+        "not": {
+         "required": [
+          "fields"
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
   }
  }
 }

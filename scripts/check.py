@@ -72,6 +72,32 @@ for label, extra, valid in [
     ("message of 503 code points", {"exception.message": "a" * 500 + "..."}, True),
     ("message of 504 code points", {"exception.message": "a" * 501 + "..."}, False),
     ("wildcard media type", {"tenavu.media_type": "*/*"}, False),
+    ("db call", {"tenavu.trace_point": "client.end", "tenavu.connector": "db", "db.operation.name": "insert",
+                 "db.response.status_code": "23505", "tenavu.db.vendor_code": 23505}, True),
+    ("vendor code 0", {"tenavu.db.vendor_code": 0}, False),
+    ("vendor code as text", {"tenavu.db.vendor_code": "23505"}, False),
+    ("SQLSTATE as a number", {"db.response.status_code": 23505}, False),
+    ("negative affected rows", {"tenavu.db.affected_rows": -1}, False),
+    ("statement text at DEBUG", {"severity_text": "DEBUG", "severity_number": 5, "db.query.text": "SELECT 1"}, False),
+    ("soap fault", {"rpc.system.name": "soap", "rpc.status_code": "Sender", "tenavu.soap.fault.subcode": "InvalidCustomer"}, True),
+    ("redelivered as text", {"tenavu.messaging.redelivered": "true"}, False),
+    ("delivery count 0", {"tenavu.messaging.delivery_count": 0}, False),
+    ("file size as text", {"file.size": "1024"}, False),
+    ("file name at INFO", {"file.name": "customer-jane.txt"}, False),
+    ("file path at WARN", {"severity_text": "WARN", "severity_number": 13, "file.path": "/data/in/a.txt"}, False),
+    ("file directory at INFO", {"file.directory": "/data/in"}, False),
+    ("file name at DEBUG", {"severity_text": "DEBUG", "severity_number": 5, "file.name": "a.txt"}, True),
+    ("message of a DB error", {"tenavu.trace_point": "error", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, False),
+    ("message of a SOAP fault", {"tenavu.trace_point": "error", "error.type": "WSC:SOAP_FAULT", "exception.message": "x"}, False),
+    ("message of another WSC error", {"tenavu.trace_point": "error", "error.type": "WSC:CONNECTIVITY", "exception.message": "x"}, True),
+    ("DB error without a message", {"tenavu.trace_point": "error", "error.type": "DB:QUERY_EXECUTION"}, True),
+    ("stack trace of a DB error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                   "error.type": "DB:QUERY_EXECUTION", "exception.stacktrace": "x"}, False),
+    ("stack trace of a SOAP fault", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                     "error.type": "WSC:SOAP_FAULT", "exception.stacktrace": "x"}, False),
+    ("stack trace of another error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                      "error.type": "HTTP:NOT_FOUND", "exception.stacktrace": "x"}, True),
+    ("message of a DB error on client.end", {"tenavu.trace_point": "client.end", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, True),
 ]:
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
         fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
@@ -192,6 +218,69 @@ def process_stage(value):
     return value or None
 
 
+def usable(status):
+    return isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599
+
+
+def call_fields(call):
+    """The fields per connector (section 1) and exception.message on error, for one call."""
+    tp, err, out = call["trace_point"], call.get("error"), {}
+    if tp == "error":
+        if err["type"].split(":")[0] != "DB" and err["type"] != "WSC:SOAP_FAULT" and "description" in err:
+            out["exception.message"] = cut_message(err["description"])
+        return out
+    if tp == "producer.send":
+        # Its own row's messaging.system.name, and none of the fields per connector.
+        return {"messaging.system.name": call["connector"]}
+    conn, op = call.get("connector"), call.get("operation")
+    if conn == "jms" and op == "consume":
+        out["messaging.system.name"] = "jms"
+    if conn == "wsc":
+        out["rpc.system.name"] = "soap"
+    if conn == "db":
+        out["db.operation.name"] = op
+    if tp == "client.start":
+        return out
+    attrs = call.get("attributes", {}) if call.get("attributes_own") else {}
+    status = None
+    if conn == "http":
+        status = err.get("response_status") if err else attrs.get("status_code")
+    elif conn == "wsc" and err:
+        if "fault_code" in err:
+            out["rpc.status_code"] = err["fault_code"].rsplit("}", 1)[-1]
+        if "fault_subcode" in err:
+            out["tenavu.soap.fault.subcode"] = err["fault_subcode"].rsplit("}", 1)[-1]
+    elif conn == "wsc":
+        status = attrs.get("transport_status_code")
+    elif conn == "db" and err:
+        if err.get("sql_state"):
+            out["db.response.status_code"] = err["sql_state"]
+        if err.get("vendor_code"):
+            out["tenavu.db.vendor_code"] = err["vendor_code"]
+    elif conn == "db" and op in ("insert", "update", "delete") and "affected_rows" in call.get("result", {}):
+        out["tenavu.db.affected_rows"] = call["result"]["affected_rows"]
+    elif conn == "jms" and op == "consume" and not err:
+        for src, key in [("destination", "messaging.destination.name"), ("message_id", "messaging.message.id"),
+                         ("redelivered", "tenavu.messaging.redelivered"), ("delivery_count", "tenavu.messaging.delivery_count")]:
+            if src in attrs:
+                out[key] = attrs[src]
+    elif conn in ("file", "sftp") and op == "read" and not err and "size" in attrs:
+        out["file.size"] = attrs["size"]
+    if usable(status):
+        out["http.response.status_code"] = status
+    return out
+
+
+def never_written(call):
+    """What a call carries that its fields NEVER do: statement, DB message, fault reason and detail, user properties, path."""
+    err, attrs = call.get("error", {}), call.get("attributes", {})
+    values = [call.get("statement"), err.get("fault_reason"), err.get("fault_detail"), attrs.get("path")]
+    values += [str(v) for v in attrs.get("user_properties", {}).values()]
+    if err.get("type", "").split(":")[0] == "DB":
+        values.append(err.get("description"))
+    return [v for v in values if v]
+
+
 masked_paths = V(schemas["log-event"]["properties"]["tenavu.masked_fields"])
 
 vs = json.loads((root / "vectors" / "vectors.schema.json").read_text())
@@ -215,9 +304,18 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "query": lambda: dict(zip(("query", "masked"), redact_query(inp["query"]))),
                    "message": lambda: {"message": cut_message(inp["message"])},
                    "media_type": lambda: {"media_type": media_type(inp["media_type"])},
-                   "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])}}[rule]()
+                   "process_stage": lambda: {"process_stage": process_stage(inp["process_stage"])},
+                   "call": lambda: {"fields": call_fields(inp["call"])}}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
+            if rule == "call":
+                # The expected fields fit the event schema at their trace point, and hold nothing the call never writes.
+                event = dict(docs[0], **{"tenavu.trace_point": inp["call"]["trace_point"]}, **exp["fields"]) if docs else {}
+                for e in V(schemas["log-event"]).iter_errors(event):
+                    fail(f"{c['id']}: the schema rejects the expected fields: {e.message[:80]}")
+                for secret in never_written(inp["call"]):
+                    if any(secret in str(v) for v in exp["fields"].values()):
+                        fail(f"{c['id']}: an expected field holds what is never written: {secret[:40]}")
             if rule == "process_stage" and exp["process_stage"] is not None:
                 for e in V(schemas["log-event"]["properties"]["tenavu.process.stage"]).iter_errors(exp["process_stage"]):
                     fail(f"{c['id']}: the schema rejects the expected stage: {e.message[:80]}")
