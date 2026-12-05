@@ -137,7 +137,21 @@ Another value given by the application, or a category given on another trace poi
 
 **Size.** Anypoint Monitoring cuts a log line at [8 KB](https://docs.mulesoft.com/monitoring/am-faq), date and thread included. An event is at most 7168 bytes by default, measured on its JSON in UTF-8; above that the connector drops, in this order, `tenavu.payload`, `tenavu.content` and `exception.stacktrace`, and sets `tenavu.truncated: true`. It NEVER cuts an envelope field: an event still over the limit after the three drops is written as it is, with `tenavu.truncated: true`, and the platform may still cut that line. Truncating is not masking: masking happens first.
 
-**log4j2.** Two fixed loggers: `tenavu.logger` (operational, business and error events) and `tenavu.audit` (audit events), so a company can route audit to another appender without changing code.
+**log4j2.** Two roots: `tenavu.logger` for operational, business and error events and `tenavu.audit` for audit events (one logger, no categories), so a company can route audit to another appender without changing code.
+
+**Categories.** An event of `tenavu.logger` is written to a child of it, its category, so that a level can be set for one kind of event and `tenavu.logger` still sets them all:
+
+| Trace point | Logger |
+|---|---|
+| `server.start`, `server.end` | `tenavu.logger.server` |
+| `consumer.start`, `consumer.end` | `tenavu.logger.consumer` |
+| `client.start`, `client.end` | `tenavu.logger.client.<tenavu.connector>` |
+| `producer.send` | `tenavu.logger.producer.<tenavu.connector>` |
+| `internal` | `tenavu.logger.internal` |
+| `error` | `tenavu.logger.error` |
+| none | `tenavu.logger` |
+
+A call whose connector is not known goes to `tenavu.logger.client` or `tenavu.logger.producer`. A trace point the event does not keep (an unknown one, or a call point outside the call) counts as none. The application may name the logger category of an element itself, and it then replaces the whole suffix: `tenavu.logger.<logger category>`, where it is words of lowercase ASCII letters, digits, `_` and `-` joined by `.`, at most 64 characters. It is part of the application's configuration (`orders.payment`): a connector takes a fixed text or a deployment property, NEVER a value computed from an event, because the logger name is written by log patterns that no masking reaches. A connector ignores any other value, with a warning that does not repeat it. Whether an event is written, and what is read only for an event at DEBUG or TRACE, is decided by the level of the event's own logger. The logger category is not a field of the event, and it has nothing to do with the outcome category.
 
 **One line of JSON.** A connector writes the event to log4j2 as one line of JSON, as above, after masking, the normalising of the process stage, the size limit and its drops; there is no other rendering and no property to choose one. It NEVER puts a field of the event into the log4j2 thread context (MDC): a platform that appends the thread context to each line would repeat every field after the line. CloudHub 2.0 does, whatever the application's pattern (measured on CloudHub 2.0 with Mule 4.9.17, 2026-12-04: the line nearly doubled). What the runtime itself keeps in the thread context (Mule's `correlationId`) is the runtime's and stays; `tenavu.correlation_id` stays in the event, so a line read outside Mule still carries it. A person reads a line by pretty-printing it.
 
