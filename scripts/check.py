@@ -734,7 +734,7 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
             for key, value in c["expected"].get("attributes", {}).items():
                 if key in pass_whole:
                     continue
-                if norm(key) in floor_names or norm(key.rsplit(".", 1)[-1]) in floor_names:
+                if any(norm(".".join(key.split(".")[i:])) in floor_names for i in range(len(key.split(".")))):
                     fail(f"{c['id']}: expected attribute {key} has a floor name")
                 for leak in [*leaks(key, f"{key} key"), *leaks(value, key)]:
                     fail(f"{c['id']}: expected output still holds {leak}")

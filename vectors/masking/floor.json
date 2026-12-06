@@ -908,6 +908,72 @@
           "nnbsp": "************1111"
         }
       }
+    },
+    {
+      "id": "floor-assignment-ws-security-password",
+      "description": "A WS-Security UsernameToken password, with the long Type attribute.",
+      "input": {
+        "content": {
+          "xml": "<wsse:Password Type=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText\">s3cr3t</wsse:Password>"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.xml"
+        ],
+        "content": {
+          "xml": "[REDACTED]</wsse:Password>"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-cdata",
+      "description": "The text of an element in a CDATA section.",
+      "input": {
+        "content": {
+          "xml": "<password><![CDATA[s3cr3t]]></password>"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.xml"
+        ],
+        "content": {
+          "xml": "[REDACTED]</password>"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-dotted-name",
+      "description": "A property name with a dot before the floor name: the part from the floor name on is replaced.",
+      "input": {
+        "content": {
+          "msg": "db.password=s3cr3t"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "db.[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-redacted-value-left",
+      "description": "The text REDACTED is not a secret: url.query keeps the names its rule left.",
+      "input": {
+        "attributes": {
+          "url.query": "page=2&access_token=REDACTED"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "url.query": "page=2&access_token=REDACTED"
+        }
+      }
     }
   ]
 }

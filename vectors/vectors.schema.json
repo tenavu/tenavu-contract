@@ -660,22 +660,7 @@
            "description": "The child errors of a composite error (scatter-gather, parallel-foreach), each with its type and its own children.",
            "type": "array",
            "items": {
-            "type": "object",
-            "required": [
-             "type"
-            ],
-            "additionalProperties": false,
-            "properties": {
-             "type": {
-              "type": "string"
-             },
-             "children": {
-              "type": "array",
-              "items": {
-               "type": "object"
-              }
-             }
-            }
+            "$ref": "#/$defs/childError"
            }
           }
          }
@@ -1212,6 +1197,24 @@
      }
     }
    ]
+  },
+  "childError": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/childError"
+     }
+    }
+   }
   }
  }
 }
