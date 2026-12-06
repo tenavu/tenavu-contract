@@ -1647,6 +1647,18 @@
       "expected": {
         "payload": false
       }
+    },
+    {
+      "id": "debug-payload-http-trailing-space",
+      "description": "A space after the expression does not count.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": "#[payload] "
+      },
+      "expected": {
+        "payload": false
+      }
     }
   ]
 }

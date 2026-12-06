@@ -660,10 +660,37 @@
               ],
               "properties": {
                 "otel.event.name": {
-                  "pattern": "^tenavu\\.audit"
+                  "pattern": "^tenavu\\.audit$"
                 }
               }
             }
+          ]
+        }
+      }
+    },
+    {
+      "description": "A db call never carries the payload on client.start or client.end, whoever writes the event.",
+      "if": {
+        "required": [
+          "tenavu.connector",
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "tenavu.connector": {
+            "const": "db"
+          },
+          "tenavu.trace_point": {
+            "enum": [
+              "client.start",
+              "client.end"
+            ]
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "tenavu.payload"
           ]
         }
       }
