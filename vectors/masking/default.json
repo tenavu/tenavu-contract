@@ -1025,6 +1025,23 @@
           "note": "IBAN [REDACTED] EUR"
         }
       }
+    },
+    {
+      "id": "default-iban-in-groups-followed-by-a-group",
+      "description": "A word of four characters after an IBAN whose length is a multiple of four is not taken for its last group.",
+      "input": {
+        "content": {
+          "note": "pay BE68 5390 0754 7034 2024 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "pay [REDACTED] 2024 now"
+        }
+      }
     }
   ]
 }
