@@ -4,6 +4,7 @@ Run from the repository root:
     uv run --with jsonschema --with pyyaml python scripts/check.py
 """
 import glob, json, re, sys
+from datetime import datetime
 from urllib.parse import unquote
 from pathlib import Path
 
@@ -27,13 +28,13 @@ for name, s in schemas.items():
     except Exception as e:  # noqa: BLE001
         fail(f"schema {name}: {e}")
 
-# Examples in docs/contract.md, in the order they appear: log event, end with a summary, policy, pack,
-# problem, audit event.
+# Examples in docs/contract.md, in the order they appear: log event, end with a summary, extra line of a
+# debug session, policy, pack, problem, audit event.
 blocks = re.findall(r"```(json|yaml)\n(.*?)```", (root / "docs" / "contract.md").read_text(), re.S)
 docs = [json.loads(b) if k == "json" else yaml.safe_load(b) for k, b in blocks]
-if len(docs) != 6:
-    fail(f"docs/contract.md has {len(docs)} examples, expected 6")
-for kind, doc in zip(["log-event", "log-event", "policy", "pack", "problem", "log-event"], docs):
+if len(docs) != 7:
+    fail(f"docs/contract.md has {len(docs)} examples, expected 7")
+for kind, doc in zip(["log-event", "log-event", "log-event", "policy", "pack", "problem", "log-event"], docs):
     errs = list(V(schemas[kind]).iter_errors(doc))
     if errs:
         fail(f"docs/contract.md example for {kind}: {errs[0].message[:120]}")
@@ -107,10 +108,64 @@ for label, extra, valid in [
                                      "error.type": "WSC:SOAP_FAULT", "exception.stacktrace": "x"}, False),
     ("stack trace of another error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
                                       "error.type": "HTTP:NOT_FOUND", "exception.stacktrace": "x"}, True),
+    ("extra line of a debug session", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": True}, True),
+    ("extra line on client.end", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                  "tenavu.connector": "http", "tenavu.debug_session": True, "tenavu.payload": {"a": 1}}, True),
+    ("extra line on error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                             "error.type": "HTTP:NOT_FOUND", "exception.stacktrace": "x", "tenavu.debug_session": True}, True),
+    ("extra line at INFO", {"tenavu.debug_session": True}, False),
+    ("extra line at TRACE", {"severity_text": "TRACE", "severity_number": 1, "tenavu.debug_session": True}, False),
+    ("extra line on internal", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "internal", "tenavu.debug_session": True}, False),
+    ("extra line on producer.send", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "producer.send", "tenavu.debug_session": True}, False),
+    ("extra line of a DB error event", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                        "error.type": "DB:QUERY_EXECUTION", "tenavu.debug_session": True}, False),
+    ("extra line of a SOAP fault event", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                          "error.type": "WSC:SOAP_FAULT", "tenavu.debug_session": True}, False),
+    ("extra line of a failed DB client.end without a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                                "tenavu.connector": "db", "error.type": "DB:QUERY_EXECUTION", "tenavu.debug_session": True}, True),
+    ("extra line of another WSC error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "error",
+                                         "error.type": "WSC:CONNECTIVITY", "tenavu.debug_session": True}, True),
+    ("extra line of an audit event", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "server.start",
+                                      "otel.event.name": "tenavu.audit", "tenavu.audit.client.id": "a", "tenavu.audit.action": "x",
+                                      "tenavu.audit.resource.type": "y", "tenavu.outcome": "success", "tenavu.debug_session": True}, False),
+    ("db client.start with a payload, not an extra line", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.start",
+                                                           "tenavu.connector": "db", "tenavu.payload": {"a": 1}}, True),
+    ("db client.end with a payload, not an extra line", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                         "tenavu.connector": "db", "tenavu.payload": {"a": 1}}, True),
+    ("extra line of a db client.end with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                      "tenavu.connector": "db", "tenavu.payload": {"a": 1}, "tenavu.debug_session": True}, False),
+    ("extra line of a db client.start with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.start",
+                                                        "tenavu.connector": "db", "tenavu.payload": {"a": 1}, "tenavu.debug_session": True}, False),
+    ("extra line of a client.end with a payload and no connector", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                                   "tenavu.payload": {"a": 1}, "tenavu.debug_session": True}, False),
+    ("extra line of an http client.end with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                         "tenavu.connector": "http", "tenavu.payload": {"a": 1}, "tenavu.debug_session": True}, True),
+    ("extra line of a failed http client.end with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                              "tenavu.connector": "http", "error.type": "HTTP:NOT_FOUND", "tenavu.payload": {"a": 1},
+                                                              "tenavu.debug_session": True}, False),
+    ("extra line of a failed http client.end with headers", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                                             "tenavu.connector": "http", "error.type": "HTTP:NOT_FOUND",
+                                                             "http.response.header.content-type": ["text/plain"], "tenavu.debug_session": True}, True),
+    ("extra line of a server.end with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "server.end",
+                                                   "tenavu.payload": {"a": 1}, "tenavu.debug_session": True}, True),
+    ("http client.end with a payload", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                        "tenavu.connector": "http", "tenavu.payload": {"a": 1}}, True),
+    ("db client.end without a payload", {"tenavu.trace_point": "client.end", "tenavu.connector": "db"}, True),
+    ("extra line of an event named like an audit one", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "server.start",
+                                                       "otel.event.name": "tenavu.auditor_seen", "tenavu.debug_session": True}, True),
+    ("debug session false", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": False}, False),
+    ("debug session as text", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": "true"}, False),
     ("message of a DB error on client.end", {"tenavu.trace_point": "client.end", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, True),
 ]:
     if V(schemas["log-event"]).is_valid(dict(docs[0], **extra) if docs else {}) != valid:
         fail(f"trace point field {label}: expected {'valid' if valid else 'invalid'}")
+
+# The extra line of a debug session (the example of section 1) has a trace point; without it, or with a summary, it is rejected.
+extra = docs[2] if len(docs) > 2 else {}
+for label, event in [("without a trace point", {k: v for k, v in extra.items() if k != "tenavu.trace_point"}),
+                     ("with a summary", dict(extra, **{"tenavu.trace_point": "server.end", "tenavu.summary": {"stages": ["a"]}}))]:
+    if V(schemas["log-event"]).is_valid(event):
+        fail(f"extra line of a debug session {label}: expected invalid")
 
 # A summary is accepted only on the end of a flow, with nothing outside its shape.
 end = docs[1] if len(docs) > 1 else {}
@@ -119,6 +174,7 @@ for label, event, valid in [
     ("on consumer.end", dict(end, **{"tenavu.trace_point": "consumer.end"}), True),
     ("on client.end", dict(docs[0] if docs else {}, **{"tenavu.trace_point": "client.end", "tenavu.summary": summary}), False),
     ("on internal", dict(docs[0] if docs else {}, **{"tenavu.trace_point": "internal", "tenavu.summary": summary}), False),
+    ("on an extra line of a debug session", dict(end, **{"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": True}), False),
     ("without a trace point", {k: v for k, v in end.items() if k not in ("tenavu.trace_point", "tenavu.duration_ms", "tenavu.outcome_category")}, False),
     *[(label, dict(end, **{"tenavu.summary": value}), False) for label, value in [
         ("empty", {}),
@@ -146,7 +202,7 @@ for f in sorted((root / "packs").glob("*.yaml")):
         fail(f"{f.name}: {e.message[:120]}")
     if pk.get("name") != f.stem or "-" in f.stem:
         fail(f"{f.name}: a shipped pack is named as its file, with no hyphen")
-    if f.name == "uk.yaml" and len(docs) > 3 and docs[3] != pk:
+    if f.name == "uk.yaml" and len(docs) > 4 and docs[4] != pk:
         fail("the pack shown in docs/contract.md differs from packs/uk.yaml")
 known_packs = {f.stem for f in (root / "packs").glob("*.yaml")}
 
@@ -383,6 +439,88 @@ def summary_drops(summary, drops):
     return out or None
 
 
+DEBUG_WHITE = " \t\n\r\f"
+DEBUG_LISTS = ("client_ids", "business_keys", "correlation_ids")
+
+
+def debug_list(text):
+    """One list of the debug session: trimmed, no empty entry, a repeat once, in order (section 1, debug session)."""
+    values = []
+    for entry in text.split(","):
+        entry = entry.strip(DEBUG_WHITE)
+        if entry and entry not in values:
+            values.append(entry)
+    return values
+
+
+def debug_instant(text):
+    """`YYYY-MM-DDThh:mm:ss`, a fraction of 1 to 9 digits, then Z or +hh:mm / -hh:mm within 18:00, as nanoseconds since the epoch, or None."""
+    m = re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))", text)
+    if not m:
+        return None
+    y, mo, d, h, mi, s = map(int, m.groups()[:6])
+    nanos = int((m.group(7) or "0").ljust(9, "0"))
+    offset = 0
+    if m.group(8):
+        hh, mm = int(m.group(9)), int(m.group(10))
+        if mm > 59 or hh * 60 + mm > 18 * 60:
+            return None
+        offset = (hh * 3600 + mm * 60) * (1 if m.group(8) == "+" else -1)
+    try:
+        local = datetime(y, mo, d, h, mi, s)
+    except ValueError:
+        return None
+    return ((local - datetime(1970, 1, 1)).days * 86400 + (local - datetime(1970, 1, 1)).seconds - offset) * 10**9 + nanos
+
+
+def debug_properties(inp):
+    """What the deployment does with the four properties of the debug session (limits, on and off)."""
+    props, now = inp["debug_properties"], debug_instant(inp["now"])
+    values = {k: debug_list(props.get(f"tenavu.debug.{k}", "")) for k in DEBUG_LISTS}
+    count = sum(len(v) for v in values.values())
+    text = props.get("tenavu.debug.until", "").strip(DEBUG_WHITE)
+    until = debug_instant(text) if text else None
+    if (text and until is None) or (count and not text) or count > 10 or (until is not None and until - now > 24 * 3600 * 10**9):
+        return {"stops": True}
+    return {"stops": False, "on": bool(count and until is not None and until > now), "warning": bool(count and until is not None and until <= now), "values": values}
+
+
+# The parameter whose expression `#[payload]` allows the payload on an automatic client.start (section 1).
+DEBUG_PAYLOAD_PARAMETER = {"http:request", "wsc:consume", "jms:publish-consume", "vm:publish-consume", "file:write", "sftp:write"}
+
+
+def debug_client_start_payload(inp):
+    """Whether the extra line of an automatic client.start carries the payload: the literal `#[payload]`, written, on one of those operations."""
+    return {"payload": inp["operation"] in DEBUG_PAYLOAD_PARAMETER and inp.get("parameter") == "#[payload]"}
+
+
+def debug_match(inp):
+    """Which of the three an event matches, by exact comparison."""
+    values, event = inp["debug_values"], inp["debug_event"]
+    return {"matches": [name for name, key, value in (("correlation_id", "correlation_ids", event["correlation_id"]),
+                                                     ("business_key", "business_keys", event.get("business_key")),
+                                                     ("client_id", "client_ids", event.get("client_id")))
+                        if value is not None and value in values.get(key, [])]}
+
+
+def debug_line(inp):
+    """Whether an extra line is written for an original: not for one written at DEBUG or TRACE, not with no field to add."""
+    original = inp["debug_original"]
+    return {"line": bool(original["adds"]) and not (original["written"] and original["severity"] in ("DEBUG", "TRACE"))}
+
+
+DEBUG_CAP = 1000
+
+
+def debug_cap(inp):
+    """The cap of extra lines for each value: one count for each matched value below it, written when there is one."""
+    counts, matched = dict(inp["debug_counts"]), inp["debug_matched"]
+    live = [m for m in matched if counts[m] < DEBUG_CAP]
+    for m in live:
+        counts[m] += 1
+    return {"written": bool(live), "counts": counts, "stopped": [m for m in matched if m not in live]}
+
+
 def usable(status):
     return isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599
 
@@ -494,7 +632,12 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "automatic_call": lambda: {"points": automatic_points(inp["operation"])},
                    "automatic_source": lambda: {"kind": "server" if inp["source"] == "http:listener" else "consumer"},
                    "summary": lambda: {"summary": build_summary(inp["recorded"])},
-                   "summary_size": lambda: {"summary": summary_drops(inp["summary"], inp["drops"])}}[rule]()
+                   "summary_size": lambda: {"summary": summary_drops(inp["summary"], inp["drops"])},
+                   "debug_properties": lambda: debug_properties(inp),
+                   "debug_match": lambda: debug_match(inp),
+                   "debug_line": lambda: debug_line(inp),
+                   "debug_cap": lambda: debug_cap(inp),
+                   "debug_client_start_payload": lambda: debug_client_start_payload(inp)}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
             if rule in ("summary", "summary_size"):

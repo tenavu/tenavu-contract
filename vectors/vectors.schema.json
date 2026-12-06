@@ -457,7 +457,12 @@
       "automatic_call",
       "automatic_source",
       "summary",
-      "summary_size"
+      "summary_size",
+      "debug_properties",
+      "debug_match",
+      "debug_line",
+      "debug_cap",
+      "debug_client_start_payload"
      ]
     },
     "input": {
@@ -717,6 +722,132 @@
        "description": "The source of a flow as prefix:element.",
        "type": "string",
        "pattern": "^[a-z-]+:[a-z-]+$"
+      },
+      "debug_properties": {
+       "description": "The four debug session properties as the environment holds them, when set.",
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "tenavu.debug.client_ids": {
+         "type": "string"
+        },
+        "tenavu.debug.business_keys": {
+         "type": "string"
+        },
+        "tenavu.debug.correlation_ids": {
+         "type": "string"
+        },
+        "tenavu.debug.until": {
+         "type": "string"
+        }
+       }
+      },
+      "now": {
+       "description": "The moment of the deployment, as an RFC 3339 instant in UTC.",
+       "type": "string",
+       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+      },
+      "debug_values": {
+       "description": "The configured values after parsing (trimmed, no empty entry, no repeat).",
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "client_ids": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "business_keys": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "correlation_ids": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "debug_event": {
+       "description": "What an event of the execution holds: its correlation id, the business key it carries and the client id read at the server.start, null when it has none.",
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "correlation_id"
+       ],
+       "properties": {
+        "correlation_id": {
+         "type": "string"
+        },
+        "business_key": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "client_id": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "debug_original": {
+       "description": "The original event of a matched execution: its severity, whether its logger writes it, and the names of the fields DEBUG would add to it.",
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "severity",
+        "written",
+        "adds"
+       ],
+       "properties": {
+        "severity": {
+         "enum": [
+          "TRACE",
+          "DEBUG",
+          "INFO",
+          "WARN",
+          "ERROR"
+         ]
+        },
+        "written": {
+         "type": "boolean"
+        },
+        "adds": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "debug_counts": {
+       "description": "The extra lines already written for each configured value, by a label of the case, in this instance.",
+       "type": "object",
+       "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "debug_matched": {
+       "description": "The labels of the configured values the event matched.",
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "parameter": {
+       "description": "The expression the developer wrote for the operation's payload parameter; null or absent when left unset.",
+       "type": [
+        "string",
+        "null"
+       ]
       }
      }
     },
@@ -809,6 +940,81 @@
         "server",
         "consumer"
        ]
+      },
+      "stops": {
+       "description": "Whether the deployment stops.",
+       "type": "boolean"
+      },
+      "on": {
+       "description": "Whether the session is on at the deployment.",
+       "type": "boolean"
+      },
+      "warning": {
+       "description": "Whether the deployment writes the warning of a past end.",
+       "type": "boolean"
+      },
+      "values": {
+       "description": "The configured values, by property, after parsing.",
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "client_ids": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "business_keys": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "correlation_ids": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "matches": {
+       "description": "Which of the three matched the event, in this order.",
+       "type": "array",
+       "items": {
+        "enum": [
+         "correlation_id",
+         "business_key",
+         "client_id"
+        ]
+       }
+      },
+      "line": {
+       "description": "Whether an extra line is written for the original.",
+       "type": "boolean"
+      },
+      "written": {
+       "description": "Whether an extra line is written.",
+       "type": "boolean"
+      },
+      "counts": {
+       "description": "The extra lines written for each value after the event.",
+       "type": "object",
+       "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "stopped": {
+       "description": "The matched values already at their cap, which stop (one warning each, the first time).",
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "payload": {
+       "description": "Whether the extra line carries the payload.",
+       "type": "boolean"
       }
      }
     }
@@ -851,6 +1057,126 @@
           "fields"
          ]
         }
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_properties"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "debug_properties",
+         "now"
+        ]
+       },
+       "expected": {
+        "required": [
+         "stops"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_match"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "debug_values",
+         "debug_event"
+        ]
+       },
+       "expected": {
+        "required": [
+         "matches"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_line"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "debug_original"
+        ]
+       },
+       "expected": {
+        "required": [
+         "line"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_cap"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "debug_counts",
+         "debug_matched"
+        ]
+       },
+       "expected": {
+        "required": [
+         "written",
+         "counts",
+         "stopped"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_client_start_payload"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "operation"
+        ]
+       },
+       "expected": {
+        "required": [
+         "payload"
+        ]
        }
       }
      }

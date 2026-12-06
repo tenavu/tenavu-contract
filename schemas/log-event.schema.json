@@ -150,6 +150,10 @@
       "type": "string",
       "minLength": 1
     },
+    "tenavu.debug_session": {
+      "description": "true on the extra line of a debug session: an event repeated at DEBUG, with what DEBUG adds at its trace point, for an execution that matched a configured value. Never false.",
+      "const": true
+    },
     "tenavu.masked_fields": {
       "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
       "type": "array",
@@ -603,6 +607,111 @@
             ]
           }
         }
+      }
+    },
+    {
+      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), has no summary, is not an audit event and is not an error of a DB type or a SOAP fault. On client.start and client.end it carries a payload only when the connector is present and is not db, and on a client.end with an error.type, none.",
+      "if": {
+        "required": [
+          "tenavu.debug_session"
+        ]
+      },
+      "then": {
+        "required": [
+          "severity_text",
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "severity_text": {
+            "const": "DEBUG"
+          },
+          "tenavu.trace_point": {
+            "enum": [
+              "server.start",
+              "server.end",
+              "consumer.start",
+              "consumer.end",
+              "client.start",
+              "client.end",
+              "error"
+            ]
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "tenavu.summary"
+              ]
+            },
+            {
+              "required": [
+                "error.type",
+                "tenavu.trace_point"
+              ],
+              "properties": {
+                "tenavu.trace_point": {
+                  "const": "error"
+                },
+                "error.type": {
+                  "pattern": "^(DB:|WSC:SOAP_FAULT$)"
+                }
+              }
+            },
+            {
+              "required": [
+                "otel.event.name"
+              ],
+              "properties": {
+                "otel.event.name": {
+                  "pattern": "^tenavu\\.audit$"
+                }
+              }
+            },
+            {
+              "required": [
+                "tenavu.payload",
+                "error.type",
+                "tenavu.trace_point"
+              ],
+              "properties": {
+                "tenavu.trace_point": {
+                  "const": "client.end"
+                }
+              }
+            }
+          ]
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "tenavu.payload",
+                "tenavu.trace_point"
+              ],
+              "properties": {
+                "tenavu.trace_point": {
+                  "enum": [
+                    "client.start",
+                    "client.end"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "tenavu.connector"
+              ],
+              "properties": {
+                "tenavu.connector": {
+                  "not": {
+                    "const": "db"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
