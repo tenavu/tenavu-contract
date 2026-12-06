@@ -921,6 +921,127 @@
           "nickname": "[REDACTED]"
         }
       }
+    },
+    {
+      "id": "default-iban-in-groups",
+      "description": "An IBAN written in groups of four, one space apart, passes mod 97 on its digits without the spaces and is replaced.",
+      "input": {
+        "content": {
+          "note": "pay GB82 WEST 1234 5698 7654 32 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "pay [REDACTED] now"
+        }
+      }
+    },
+    {
+      "id": "default-iban-in-groups-bad-checksum",
+      "description": "Groups that look like an IBAN but fail mod 97 are left alone.",
+      "input": {
+        "content": {
+          "note": "ref AB12 CD34 EF56 GH78"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "note": "ref AB12 CD34 EF56 GH78"
+        }
+      }
+    },
+    {
+      "id": "default-phone-with-separators",
+      "description": "A phone number with one space, hyphen or dot between digits.",
+      "input": {
+        "content": {
+          "a": "call +44 7911 123456 today",
+          "b": "+1-415-555-0132",
+          "c": "+49.30.1234567"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.a",
+          "content.b",
+          "content.c"
+        ],
+        "content": {
+          "a": "call [REDACTED] today",
+          "b": "[REDACTED]",
+          "c": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "default-phone-not-a-timezone",
+      "description": "A UTC offset is not a phone number.",
+      "input": {
+        "content": {
+          "at": "2026-12-05T10:00:00+01:00"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "at": "2026-12-05T10:00:00+01:00"
+        }
+      }
+    },
+    {
+      "id": "default-phone-followed-by-digits",
+      "description": "Digits after the number, one separator away, do not stop the match: the number is replaced up to its last digit.",
+      "input": {
+        "content": {
+          "note": "+447911123456 20261205"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "[REDACTED] 20261205"
+        }
+      }
+    },
+    {
+      "id": "default-iban-in-groups-trailing-word",
+      "description": "An IBAN whose length is a multiple of four, followed by a short word.",
+      "input": {
+        "content": {
+          "note": "IBAN ES91 2100 0418 4502 0005 1332 EUR"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "IBAN [REDACTED] EUR"
+        }
+      }
+    },
+    {
+      "id": "default-iban-in-groups-followed-by-a-group",
+      "description": "A word of four characters after an IBAN whose length is a multiple of four is not taken for its last group.",
+      "input": {
+        "content": {
+          "note": "pay BE68 5390 0754 7034 2024 now"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "pay [REDACTED] 2024 now"
+        }
+      }
     }
   ]
 }
