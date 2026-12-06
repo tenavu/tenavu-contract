@@ -163,20 +163,20 @@
     },
     {
       "id": "attributes-floor-name-several-segments",
-      "description": "A floor name written over the last segments of a dotted key removes the attribute: api.key, client.secret and access.token.",
+      "description": "A floor name written over the last segments of a dotted key removes the attribute: api.key, private.key and track.data.",
       "input": {
         "attributes": {
           "com.acme.api.key": "k",
-          "app.client.secret": "s",
-          "a.b.access.token": "t",
+          "app.private.key": "s",
+          "x.track.data": "t",
           "http.route": "/orders"
         }
       },
       "expected": {
         "masked_fields": [
           "com.acme.api.key",
-          "app.client.secret",
-          "a.b.access.token"
+          "app.private.key",
+          "x.track.data"
         ],
         "attributes": {
           "http.route": "/orders"

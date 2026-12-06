@@ -323,7 +323,7 @@ def iban_ok(text):
 
 def business_key_sent(value):
     value = business_key(value)
-    if value is None or not all(" " <= c <= "~" for c in value) or holds_pan(value):
+    if value is None or "," in value or not all(" " <= c <= "~" for c in value) or holds_pan(value):
         return None
     for name, pattern in compiled.items():
         detector = name.split("[")[0]

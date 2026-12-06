@@ -974,6 +974,40 @@
           "url.query": "page=2&access_token=REDACTED"
         }
       }
+    },
+    {
+      "id": "floor-assignment-authorization-digest",
+      "description": "An Authorization header line with a Digest response: the value runs to the end of the line.",
+      "input": {
+        "content": {
+          "raw": "Authorization: Digest username=\"a\", response=\"b\""
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.raw"
+        ],
+        "content": {
+          "raw": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-redacted-quoted-is-masked",
+      "description": "Only an unquoted REDACTED is left: a quoted one is a value like any other.",
+      "input": {
+        "content": {
+          "msg": "{\"password\":\"REDACTED\"}"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "{\"[REDACTED]}"
+        }
+      }
     }
   ]
 }

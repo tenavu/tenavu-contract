@@ -1122,6 +1122,17 @@
       "expected": {
         "adopted": null
       }
+    },
+    {
+      "id": "business-key-sent-comma",
+      "description": "A value with a comma is not sent: a receiver does not adopt it.",
+      "rule": "business_key_sent",
+      "input": {
+        "business_key": "ORD,1"
+      },
+      "expected": {
+        "sent": null
+      }
     }
   ]
 }
