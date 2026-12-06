@@ -461,7 +461,8 @@
       "debug_properties",
       "debug_match",
       "debug_line",
-      "debug_cap"
+      "debug_cap",
+      "debug_client_start_payload"
      ]
     },
     "input": {
@@ -840,6 +841,13 @@
        "items": {
         "type": "string"
        }
+      },
+      "parameter": {
+       "description": "The expression the developer wrote for the operation's payload parameter; null or absent when left unset.",
+       "type": [
+        "string",
+        "null"
+       ]
       }
      }
     },
@@ -1003,6 +1011,10 @@
        "items": {
         "type": "string"
        }
+      },
+      "payload": {
+       "description": "Whether the extra line carries the payload.",
+       "type": "boolean"
       }
      }
     }
@@ -1141,6 +1153,29 @@
          "written",
          "counts",
          "stopped"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "rule": {
+        "const": "debug_client_start_payload"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "input": {
+        "required": [
+         "operation"
+        ]
+       },
+       "expected": {
+        "required": [
+         "payload"
         ]
        }
       }

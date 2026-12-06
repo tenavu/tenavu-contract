@@ -4,7 +4,7 @@ Run from the repository root:
     uv run --with jsonschema --with pyyaml python scripts/check.py
 """
 import glob, json, re, sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from urllib.parse import unquote
 from pathlib import Path
 
@@ -117,6 +117,15 @@ for label, extra, valid in [
     ("extra line at TRACE", {"severity_text": "TRACE", "severity_number": 1, "tenavu.debug_session": True}, False),
     ("extra line on internal", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "internal", "tenavu.debug_session": True}, False),
     ("extra line on producer.send", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "producer.send", "tenavu.debug_session": True}, False),
+    ("extra line of a DB error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                  "error.type": "DB:QUERY_EXECUTION", "tenavu.debug_session": True}, False),
+    ("extra line of a SOAP fault", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                    "error.type": "WSC:SOAP_FAULT", "tenavu.debug_session": True}, False),
+    ("extra line of another WSC error", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "client.end",
+                                         "error.type": "WSC:CONNECTIVITY", "tenavu.debug_session": True}, True),
+    ("extra line of an audit event", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.trace_point": "server.start",
+                                      "otel.event.name": "tenavu.audit", "tenavu.audit.client.id": "a", "tenavu.audit.action": "x",
+                                      "tenavu.audit.resource.type": "y", "tenavu.outcome": "success", "tenavu.debug_session": True}, False),
     ("debug session false", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": False}, False),
     ("debug session as text", {"severity_text": "DEBUG", "severity_number": 5, "tenavu.debug_session": "true"}, False),
     ("message of a DB error on client.end", {"tenavu.trace_point": "client.end", "error.type": "DB:QUERY_EXECUTION", "exception.message": "x"}, True),
@@ -418,22 +427,23 @@ def debug_list(text):
 
 
 def debug_instant(text):
-    """An RFC 3339 date-time with seconds and Z or an offset, as an aware datetime, or None."""
-    m = re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))", text)
+    """`YYYY-MM-DDThh:mm:ss`, a fraction of 1 to 9 digits, then Z or +hh:mm / -hh:mm within 18:00, as nanoseconds since the epoch, or None."""
+    m = re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))", text)
     if not m:
         return None
     y, mo, d, h, mi, s = map(int, m.groups()[:6])
-    micro = int((m.group(7) or "0")[:6].ljust(6, "0"))
+    nanos = int((m.group(7) or "0").ljust(9, "0"))
+    offset = 0
+    if m.group(8):
+        hh, mm = int(m.group(9)), int(m.group(10))
+        if mm > 59 or hh * 60 + mm > 18 * 60:
+            return None
+        offset = (hh * 3600 + mm * 60) * (1 if m.group(8) == "+" else -1)
     try:
-        if m.group(8):
-            if int(m.group(9)) > 23 or int(m.group(10)) > 59:
-                return None
-            offset = timedelta(hours=int(m.group(9)), minutes=int(m.group(10))) * (1 if m.group(8) == "+" else -1)
-        else:
-            offset = timedelta(0)
-        return datetime(y, mo, d, h, mi, s, micro, tzinfo=timezone(offset))
+        local = datetime(y, mo, d, h, mi, s)
     except ValueError:
         return None
+    return ((local - datetime(1970, 1, 1)).days * 86400 + (local - datetime(1970, 1, 1)).seconds - offset) * 10**9 + nanos
 
 
 def debug_properties(inp):
@@ -443,9 +453,18 @@ def debug_properties(inp):
     count = sum(len(v) for v in values.values())
     text = props.get("tenavu.debug.until", "").strip(DEBUG_WHITE)
     until = debug_instant(text) if text else None
-    if (text and until is None) or (count and not text) or count > 10 or (until and until - now > timedelta(hours=24)):
+    if (text and until is None) or (count and not text) or count > 10 or (until and until - now > 24 * 3600 * 10**9):
         return {"stops": True}
     return {"stops": False, "on": bool(count and until and until > now), "warning": bool(count and until and until <= now), "values": values}
+
+
+# The parameter whose expression `#[payload]` allows the payload on an automatic client.start (section 1).
+DEBUG_PAYLOAD_PARAMETER = {"http:request", "wsc:consume", "jms:publish-consume", "vm:publish-consume", "file:write", "sftp:write"}
+
+
+def debug_client_start_payload(inp):
+    """Whether the extra line of an automatic client.start carries the payload: the literal `#[payload]`, written, on one of those operations."""
+    return {"payload": inp["operation"] in DEBUG_PAYLOAD_PARAMETER and inp.get("parameter") == "#[payload]"}
 
 
 def debug_match(inp):
@@ -590,7 +609,8 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "debug_properties": lambda: debug_properties(inp),
                    "debug_match": lambda: debug_match(inp),
                    "debug_line": lambda: debug_line(inp),
-                   "debug_cap": lambda: debug_cap(inp)}[rule]()
+                   "debug_cap": lambda: debug_cap(inp),
+                   "debug_client_start_payload": lambda: debug_client_start_payload(inp)}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")
             if rule in ("summary", "summary_size"):

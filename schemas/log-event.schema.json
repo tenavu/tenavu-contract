@@ -610,7 +610,7 @@
       }
     },
     {
-      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), and has no summary.",
+      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), and has no summary, no DB or SOAP fault error type and is not an audit event.",
       "if": {
         "required": [
           "tenavu.debug_session"
@@ -638,8 +638,32 @@
           }
         },
         "not": {
-          "required": [
-            "tenavu.summary"
+          "anyOf": [
+            {
+              "required": [
+                "tenavu.summary"
+              ]
+            },
+            {
+              "required": [
+                "error.type"
+              ],
+              "properties": {
+                "error.type": {
+                  "pattern": "^(DB:|WSC:SOAP_FAULT$)"
+                }
+              }
+            },
+            {
+              "required": [
+                "otel.event.name"
+              ],
+              "properties": {
+                "otel.event.name": {
+                  "pattern": "^tenavu\\.audit"
+                }
+              }
+            }
           ]
         }
       }

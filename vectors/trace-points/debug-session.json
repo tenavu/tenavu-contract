@@ -831,7 +831,7 @@
     },
     {
       "id": "debug-match-spaces",
-      "description": "The comparison is exact: the event's value is not trimmed.",
+      "description": "The comparison is exact: the client id read is not trimmed (a carried business key already is).",
       "rule": "debug_match",
       "input": {
         "debug_values": {
@@ -847,7 +847,7 @@
         },
         "debug_event": {
           "correlation_id": "x",
-          "business_key": "ORDER-8841 "
+          "client_id": "8f2c41d07a9e4b6c "
         }
       },
       "expected": {
@@ -1272,6 +1272,380 @@
           "b": 20
         },
         "stopped": []
+      }
+    },
+    {
+      "id": "debug-props-offset-18",
+      "description": "An offset of +18:00 is the largest.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T07:00:00+18:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-offset-minus-18",
+      "description": "An offset of -18:00 is allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T07:00:00-18:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-offset-19",
+      "description": "An offset of +19:00 is not allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T21:00:00+19:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-offset-18-01",
+      "description": "An offset past 18:00 is not allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T21:00:00+18:01"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-fraction-9",
+      "description": "A fraction of 9 digits is allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00.123456789Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-fraction-10",
+      "description": "A fraction of 10 digits is not allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00.1234567890Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-fraction-empty",
+      "description": "A point with no digits is not allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00.Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-24h-plus-1ns",
+      "description": "24 hours and one nanosecond stops the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T12:00:00.000000001Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-24h-fraction-zero",
+      "description": "24 hours with a zero fraction is allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T12:00:00.000000000Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-past-1ns",
+      "description": "One nanosecond before now is past: off, with a warning.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T11:59:59.999999999Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-payload-http",
+      "description": "The literal expression on the HTTP body.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-http-unset",
+      "description": "A body left unset does not count, whatever its default.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-http-space",
+      "description": "A spacing variant does not count.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": "#[ payload ]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-http-leading-space",
+      "description": "A space before the expression does not count.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": " #[payload]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-http-other",
+      "description": "Another expression does not count.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": "#[payload.order]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-http-vars",
+      "description": "Another expression that may hold the payload does not count.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "http:request",
+        "parameter": "#[vars.body]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-wsc",
+      "description": "The SOAP message body.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "wsc:consume",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-jms",
+      "description": "The body of a publish-consume.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "jms:publish-consume",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-vm",
+      "description": "The body of a VM publish-consume.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "vm:publish-consume",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-jms-consume",
+      "description": "A consume sends nothing.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "jms:consume",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-file-write",
+      "description": "The content of a write.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "file:write",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-sftp-write",
+      "description": "The content of an SFTP write.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "sftp:write",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": true
+      }
+    },
+    {
+      "id": "debug-payload-file-read",
+      "description": "A read sends no payload.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "file:read",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-db-insert",
+      "description": "A db call never carries the payload on client.start: it would be the bound values.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "db:insert",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": false
+      }
+    },
+    {
+      "id": "debug-payload-db-select",
+      "description": "A db call never carries the payload on client.start.",
+      "rule": "debug_client_start_payload",
+      "input": {
+        "operation": "db:select",
+        "parameter": "#[payload]"
+      },
+      "expected": {
+        "payload": false
       }
     }
   ]
