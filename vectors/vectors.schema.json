@@ -453,6 +453,7 @@
       "outcome_category",
       "business_key",
       "business_key_sent",
+      "business_key_received",
       "call",
       "automatic_call",
       "automatic_source",
@@ -498,7 +499,7 @@
        "type": "string"
       },
       "business_key": {
-       "description": "The business key as the application gives it or the caller sent it.",
+       "description": "The business key as the application gives it or the caller sent it; for business_key_received, the value of the received header or property.",
        "type": [
         "string",
         "number",
@@ -654,6 +655,28 @@
           "fault_detail": {
            "description": "The fault's detail (never written).",
            "type": "string"
+          },
+          "children": {
+           "description": "The child errors of a composite error (scatter-gather, parallel-foreach), each with its type and its own children.",
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+             "type": {
+              "type": "string"
+             },
+             "children": {
+              "type": "array",
+              "items": {
+               "type": "object"
+              }
+             }
+            }
+           }
           }
          }
         }
@@ -1015,6 +1038,13 @@
       "payload": {
        "description": "Whether the extra line carries the payload.",
        "type": "boolean"
+      },
+      "adopted": {
+       "description": "null: the received value is not adopted.",
+       "type": [
+        "string",
+        "null"
+       ]
       }
      }
     }

@@ -160,6 +160,185 @@
           "http.route": "/orders"
         }
       }
+    },
+    {
+      "id": "attributes-floor-name-several-segments",
+      "description": "A floor name written over the last segments of a dotted key removes the attribute: api.key, client.secret and access.token.",
+      "input": {
+        "attributes": {
+          "com.acme.api.key": "k",
+          "app.client.secret": "s",
+          "a.b.access.token": "t",
+          "http.route": "/orders"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "com.acme.api.key",
+          "app.client.secret",
+          "a.b.access.token"
+        ],
+        "attributes": {
+          "http.route": "/orders"
+        }
+      }
+    },
+    {
+      "id": "attributes-floor-name-not-a-prefix",
+      "description": "A floor name that is not at the end of the key, or only part of its last segment, does not remove the attribute.",
+      "input": {
+        "attributes": {
+          "app.api.key.id": "1",
+          "app.api.keys": "2",
+          "token.value": "v"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "app.api.key.id": "1",
+          "app.api.keys": "2",
+          "token.value": "v"
+        }
+      }
+    },
+    {
+      "id": "attributes-body",
+      "description": "body goes through the floor and the detectors in effect.",
+      "input": {
+        "attributes": {
+          "body": "Card 4111 1111 1111 1111 declined for ops@example.com"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "body"
+        ],
+        "attributes": {
+          "body": "Card ************1111 declined for [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-exception-message",
+      "description": "exception.message goes through the floor, including a secret held as text.",
+      "input": {
+        "attributes": {
+          "exception.message": "Card 4111 1111 1111 1111 declined; client_secret=abc"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "exception.message"
+        ],
+        "attributes": {
+          "exception.message": "Card ************1111 declined; [REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-user-id",
+      "description": "user.id is [REDACTED] and its path recorded.",
+      "input": {
+        "attributes": {
+          "user.id": "u-42"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "user.id"
+        ],
+        "attributes": {
+          "user.id": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-user-id-never-removed",
+      "description": "user.id is [REDACTED] whatever the personal action: never removed.",
+      "policy": {
+        "tenavu_policy": 1,
+        "classes": {
+          "personal": {
+            "action": "remove"
+          }
+        }
+      },
+      "input": {
+        "attributes": {
+          "user.id": "u-42"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "user.id"
+        ],
+        "attributes": {
+          "user.id": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-array-elements",
+      "description": "Each element of an array attribute is masked as a value; the path is the attribute's key.",
+      "input": {
+        "attributes": {
+          "com.acme.tags": [
+            "a",
+            "ops@example.com",
+            "b"
+          ]
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "com.acme.tags"
+        ],
+        "attributes": {
+          "com.acme.tags": [
+            "a",
+            "[REDACTED]",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "id": "attributes-array-with-masked-number",
+      "description": "An array with a masked number becomes [REDACTED] whole.",
+      "input": {
+        "attributes": {
+          "com.acme.ids": [
+            1,
+            4111111111111111
+          ]
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "com.acme.ids"
+        ],
+        "attributes": {
+          "com.acme.ids": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "attributes-key-with-jwt-or-assignment",
+      "description": "A key a floor detector changes (a JWT, or a floor name with a value) removes the attribute, and its key is not recorded.",
+      "input": {
+        "attributes": {
+          "com.acme.eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln": "x",
+          "token=abc": "y",
+          "http.route": "/orders"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "attributes": {
+          "http.route": "/orders"
+        }
+      }
     }
   ]
 }

@@ -1067,6 +1067,61 @@
       "expected": {
         "business_key": "1042"
       }
+    },
+    {
+      "id": "business-key-received-plain",
+      "description": "A received identifier is adopted.",
+      "rule": "business_key_received",
+      "input": {
+        "business_key": "ORD-1042"
+      },
+      "expected": {
+        "adopted": "ORD-1042"
+      }
+    },
+    {
+      "id": "business-key-received-trimmed",
+      "description": "A received value is trimmed as the value rule says.",
+      "rule": "business_key_received",
+      "input": {
+        "business_key": "  ORD-1042\t"
+      },
+      "expected": {
+        "adopted": "ORD-1042"
+      }
+    },
+    {
+      "id": "business-key-received-folded",
+      "description": "A repeated header folded into one line by an intermediary holds a comma and is not adopted.",
+      "rule": "business_key_received",
+      "input": {
+        "business_key": "A-1, B-2"
+      },
+      "expected": {
+        "adopted": null
+      }
+    },
+    {
+      "id": "business-key-received-trailing-comma",
+      "description": "Any comma stops the adoption.",
+      "rule": "business_key_received",
+      "input": {
+        "business_key": "A-1,"
+      },
+      "expected": {
+        "adopted": null
+      }
+    },
+    {
+      "id": "business-key-received-empty",
+      "description": "A value of white space only is not adopted.",
+      "rule": "business_key_received",
+      "input": {
+        "business_key": "   "
+      },
+      "expected": {
+        "adopted": null
+      }
     }
   ]
 }

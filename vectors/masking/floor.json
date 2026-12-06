@@ -503,7 +503,7 @@
       "description": "A no-break space (U+00A0) after Bearer is part of the pattern.",
       "input": {
         "content": {
-          "hdr": "Authorization: Bearer abcdefghijk"
+          "hdr": "Sent Bearer abcdefghijk"
         }
       },
       "expected": {
@@ -511,7 +511,7 @@
           "content.hdr"
         ],
         "content": {
-          "hdr": "Authorization: [REDACTED]"
+          "hdr": "Sent [REDACTED]"
         }
       }
     },
@@ -708,6 +708,204 @@
         ],
         "content": {
           "msg": "x [REDACTED] y"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-equals",
+      "description": "A floor name, =, and its value in text: the name and the value are replaced, the rest stays.",
+      "input": {
+        "content": {
+          "msg": "client_secret=abc123&grant_type=client_credentials"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "[REDACTED]&grant_type=client_credentials"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-colon",
+      "description": "A floor name, a colon and an unquoted value up to the next space.",
+      "input": {
+        "content": {
+          "msg": "login failed, password: hunter2 for user"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "login failed, [REDACTED] for user"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-json-in-string",
+      "description": "A JSON document held as a string: the name and its quoted value are replaced; the quote before the name stays.",
+      "input": {
+        "content": {
+          "msg": "{\"user\":\"a\",\"password\":\"p w\",\"n\":1}"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "{\"user\":\"a\",\"[REDACTED],\"n\":1}"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-escaped-json",
+      "description": "A JSON document with escaped quotes inside a string.",
+      "input": {
+        "content": {
+          "msg": "{\\\"token\\\":\\\"abc\\\",\\\"id\\\":1}"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.msg"
+        ],
+        "content": {
+          "msg": "{\\\"[REDACTED],\\\"id\\\":1}"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-xml-element",
+      "description": "The text of an element named as a floor name: the open tag and the text are replaced, the close tag stays.",
+      "input": {
+        "content": {
+          "xml": "<order><password>p4ss</password><id>1</id></order>"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.xml"
+        ],
+        "content": {
+          "xml": "<order>[REDACTED]</password><id>1</id></order>"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-xml-prefix-and-attribute",
+      "description": "An element with a namespace prefix and an attribute.",
+      "input": {
+        "content": {
+          "xml": "<ns:token type=\"x\">abc</ns:token>"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.xml"
+        ],
+        "content": {
+          "xml": "[REDACTED]</ns:token>"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-cookie-line",
+      "description": "A cookie written as a header line: the value runs to the end of the line.",
+      "input": {
+        "content": {
+          "raw": "Cookie: sid=abc; theme=dark"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.raw"
+        ],
+        "content": {
+          "raw": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-authorization-line",
+      "description": "An Authorization header line holding a Bearer credential: the spans overlap and merge into one.",
+      "input": {
+        "content": {
+          "raw": "Authorization: Bearer abcdefghijk"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.raw"
+        ],
+        "content": {
+          "raw": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-longer-names-pass",
+      "description": "A floor name inside a longer name is no floor name: newPassword, db_password and token_type are left alone (a documented limit).",
+      "input": {
+        "content": {
+          "msg": "newPassword=abc db_password=x token_type=bearer"
+        }
+      },
+      "expected": {
+        "masked_fields": [],
+        "content": {
+          "msg": "newPassword=abc db_password=x token_type=bearer"
+        }
+      }
+    },
+    {
+      "id": "floor-assignment-in-allowed-field",
+      "description": "allow never exempts the floor, and strict mode does not stop the detector.",
+      "policy": {
+        "tenavu_policy": 1,
+        "mode": "strict",
+        "allow": [
+          "note"
+        ]
+      },
+      "input": {
+        "content": {
+          "note": "password=abc ok"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.note"
+        ],
+        "content": {
+          "note": "[REDACTED] ok"
+        }
+      }
+    },
+    {
+      "id": "floor-pan-single-separators",
+      "description": "A single tab, no-break space (U+00A0) or narrow no-break space (U+202F) between digits joins a PAN's groups.",
+      "input": {
+        "content": {
+          "tab": "4111\t1111\t1111\t1111",
+          "nbsp": "4111 1111 1111 1111",
+          "nnbsp": "4111 1111 1111 1111"
+        }
+      },
+      "expected": {
+        "masked_fields": [
+          "content.tab",
+          "content.nbsp",
+          "content.nnbsp"
+        ],
+        "content": {
+          "tab": "************1111",
+          "nbsp": "************1111",
+          "nnbsp": "************1111"
         }
       }
     }

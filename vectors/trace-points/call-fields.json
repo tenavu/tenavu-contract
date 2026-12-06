@@ -682,6 +682,85 @@
           "messaging.system.name": "jms"
         }
       }
+    },
+    {
+      "id": "call-error-composite-db-child",
+      "description": "A composite error (scatter-gather) with a DB child: its description repeats the route's message, so exception.message is left out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "MULE:COMPOSITE_ROUTING",
+            "description": "Exception(s) were found for route(s): 0: Unique index or primary key violation: PUBLIC.PRIMARY_KEY_6 ON PUBLIC.CUSTOMERS(ID) VALUES ( /* 1 */ 42, 'Jane Doe' )",
+            "children": [
+              {
+                "type": "DB:QUERY_EXECUTION"
+              },
+              {
+                "type": "HTTP:NOT_FOUND"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-composite-soap-fault-grandchild",
+      "description": "A SOAP fault two levels down in the children still leaves exception.message out.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "MULE:COMPOSITE_ROUTING",
+            "description": "Exception(s) were found for route(s): 1: Server was unable to process request: account 12345678 is closed",
+            "children": [
+              {
+                "type": "MULE:COMPOSITE_ROUTING",
+                "children": [
+                  {
+                    "type": "WSC:SOAP_FAULT"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
+    },
+    {
+      "id": "call-error-composite-other-children",
+      "description": "A composite error whose children repeat no data keeps its exception.message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "MULE:COMPOSITE_ROUTING",
+            "description": "Exception(s) were found for route(s): 0: HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404).",
+            "children": [
+              {
+                "type": "HTTP:NOT_FOUND"
+              },
+              {
+                "type": "HTTP:TIMEOUT"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "exception.message": "Exception(s) were found for route(s): 0: HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404)."
+        }
+      }
     }
   ]
 }

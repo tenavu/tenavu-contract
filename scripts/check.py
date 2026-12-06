@@ -233,7 +233,14 @@ def norm(name):
 
 
 floor_names = {norm(n) for n in re.findall(r"`([^`]+)`", floor_names_text)}
-floor_patterns = [p for n, p in compiled.items() if n.split("[")[0] in ("jwt", "bearer", "basic", "pem_private_key")]
+# Each floor name, written as it is and in camel case and with hyphens, is found by secret_assignment.
+for n in re.findall(r"`([^`]+)`", floor_names_text):
+    words = n.split("_")
+    for form in (n, "-".join(words), words[0] + "".join(w.capitalize() for w in words[1:]), n.upper()):
+        for sample in (f"{form}=x", f'"{form}": "x"', f"{form}: x", f"<{form}>x</{form}>"):
+            if not any(pt.search(sample) for k, pt in compiled.items() if k.startswith("secret_assignment")):
+                fail(f"secret_assignment does not find {sample!r}")
+floor_patterns = [p for n, p in compiled.items() if n.split("[")[0] in ("jwt", "bearer", "basic", "pem_private_key", "secret_assignment")]
 pass_text = re.search(r"every other top-level attribute, whoever fills it, except (.*?)\. These are exact keys", (root / "docs" / "contract.md").read_text()).group(1)
 pass_whole = set(re.findall(r"`([^`]+)`", pass_text))
 
@@ -247,7 +254,7 @@ def luhn(digits):
 
 
 def holds_pan(text):
-    for run in re.finditer(r"[0-9](?:[ -]?[0-9])*", text):
+    for run in re.finditer(r"[0-9](?:[ \-\t\u00a0\u202f]?[0-9])*", text):
         groups = re.findall(r"[0-9]+", run.group(0))
         for i in range(len(groups)):
             for j in range(i + 1, len(groups) + 1):
@@ -310,6 +317,7 @@ def business_key(value):
 
 
 def iban_ok(text):
+    text = text.replace(" ", "")
     return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
 
 
@@ -319,11 +327,23 @@ def business_key_sent(value):
         return None
     for name, pattern in compiled.items():
         detector = name.split("[")[0]
-        if detector in ("jwt", "bearer", "basic", "pem_private_key", "phone_e164", "email", "ip_address") and pattern.search(value):
+        if detector in ("jwt", "bearer", "basic", "pem_private_key", "secret_assignment", "phone_e164", "email", "ip_address") and pattern.search(value):
             return None
         if detector == "iban" and any(iban_ok(m.group(0)) for m in pattern.finditer(value)):
             return None
     return value
+
+
+def business_key_received(value):
+    """A received header or property value: the value rule, and no comma (a repeated header folded into one line)."""
+    value = business_key(value)
+    return None if value is None or "," in value else value
+
+
+def repeats_data(err):
+    """An error that repeats data: a DB error, a SOAP fault, or a composite error holding one among its children."""
+    return (err["type"].split(":")[0] == "DB" or err["type"] == "WSC:SOAP_FAULT"
+            or any(repeats_data(c) for c in err.get("children", [])))
 
 
 def redact_query(query):
@@ -529,7 +549,7 @@ def call_fields(call):
     """The fields per connector (section 1) and exception.message on error, for one call."""
     tp, err, out = call["trace_point"], call.get("error"), {}
     if tp == "error":
-        if err["type"].split(":")[0] != "DB" and err["type"] != "WSC:SOAP_FAULT" and "description" in err:
+        if not repeats_data(err) and "description" in err:
             out["exception.message"] = cut_message(err["description"])
         return out
     if tp == "producer.send":
@@ -579,7 +599,7 @@ def never_written(call):
     err, attrs = call.get("error", {}), call.get("attributes", {})
     values = [call.get("statement"), err.get("fault_reason"), err.get("fault_detail"), attrs.get("path")]
     values += [str(v) for v in attrs.get("user_properties", {}).values()]
-    if err.get("type", "").split(":")[0] == "DB":
+    if err and repeats_data(err):
         values.append(err.get("description"))
     return [v for v in values if v]
 
@@ -624,6 +644,7 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "outcome_category": lambda: {"outcome_category": outcome_category(inp)},
                    "business_key": lambda: {"business_key": business_key(inp["business_key"])},
                    "business_key_sent": lambda: {"sent": business_key_sent(inp["business_key"])},
+                   "business_key_received": lambda: {"adopted": business_key_received(inp["business_key"])},
                    "query": lambda: dict(zip(("query", "masked"), redact_query(inp["query"]))),
                    "message": lambda: {"message": cut_message(inp["message"])},
                    "media_type": lambda: {"media_type": media_type(inp["media_type"])},
