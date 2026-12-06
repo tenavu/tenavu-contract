@@ -1659,6 +1659,83 @@
       "expected": {
         "payload": false
       }
+    },
+    {
+      "id": "debug-props-epoch",
+      "description": "The epoch is a valid past end: off, with a warning.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "1970-01-01T00:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-epoch-offset",
+      "description": "The epoch written with an offset is the same past end.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "1970-01-01T03:00:00+03:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-year-0000",
+      "description": "Year 0000 is not valid.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "0000-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-alone-too-far",
+      "description": "An end alone more than 24 hours ahead stops the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.until": "2026-12-08T12:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
     }
   ]
 }

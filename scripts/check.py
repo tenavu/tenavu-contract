@@ -480,9 +480,9 @@ def debug_properties(inp):
     count = sum(len(v) for v in values.values())
     text = props.get("tenavu.debug.until", "").strip(DEBUG_WHITE)
     until = debug_instant(text) if text else None
-    if (text and until is None) or (count and not text) or count > 10 or (until and until - now > 24 * 3600 * 10**9):
+    if (text and until is None) or (count and not text) or count > 10 or (until is not None and until - now > 24 * 3600 * 10**9):
         return {"stops": True}
-    return {"stops": False, "on": bool(count and until and until > now), "warning": bool(count and until and until <= now), "values": values}
+    return {"stops": False, "on": bool(count and until is not None and until > now), "warning": bool(count and until is not None and until <= now), "values": values}
 
 
 # The parameter whose expression `#[payload]` allows the payload on an automatic client.start (section 1).
