@@ -150,6 +150,10 @@
       "type": "string",
       "minLength": 1
     },
+    "tenavu.debug_session": {
+      "description": "true on the extra line of a debug session: an event repeated at DEBUG, with what DEBUG adds at its trace point, for an execution that matched a configured value. Never false.",
+      "const": true
+    },
     "tenavu.masked_fields": {
       "description": "Paths the policy masked, never their values. A path starts at content or payload ([] stands for any array index), or is one of body, exception.message, user.id, or the key of a top-level attribute that was masked (for example http.request.header.authorization). A key under content or payload outside letters, digits, _ and - is recorded as its parent path. Deduplicated.",
       "type": "array",
@@ -602,6 +606,41 @@
               "consumer.end"
             ]
           }
+        }
+      }
+    },
+    {
+      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), and has no summary.",
+      "if": {
+        "required": [
+          "tenavu.debug_session"
+        ]
+      },
+      "then": {
+        "required": [
+          "severity_text",
+          "tenavu.trace_point"
+        ],
+        "properties": {
+          "severity_text": {
+            "const": "DEBUG"
+          },
+          "tenavu.trace_point": {
+            "enum": [
+              "server.start",
+              "server.end",
+              "consumer.start",
+              "consumer.end",
+              "client.start",
+              "client.end",
+              "error"
+            ]
+          }
+        },
+        "not": {
+          "required": [
+            "tenavu.summary"
+          ]
         }
       }
     },

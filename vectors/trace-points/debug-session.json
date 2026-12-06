@@ -1,0 +1,1278 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "The debug session (section 1): the validation of its properties, which value matches an event, whether an extra line is written for an original, and the cap of lines for each value.",
+  "cases": [
+    {
+      "id": "debug-props-none",
+      "description": "Nothing set: no session, nothing to check.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {},
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-on",
+      "description": "One value and an end an hour ahead.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-lists",
+      "description": "Each value is trimmed, an empty entry is ignored and a repeat counts once, in each list.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.client_ids": " 8f2c41d07a9e4b6c , 8f2c41d07a9e4b6c,,b2 ",
+          "tenavu.debug.business_keys": "ORDER-8841,\tORDER-8841\n",
+          "tenavu.debug.correlation_ids": " , ",
+          "tenavu.debug.until": " 2026-12-06T13:00:00Z "
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c",
+            "b2"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-case",
+      "description": "A value is not folded.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.business_keys": "Order-1,ORDER-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [
+            "Order-1",
+            "ORDER-1"
+          ],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-until-alone",
+      "description": "An end with no value leaves the session off and the deployment succeeds.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-past-until-alone",
+      "description": "A past end with no value gives no warning.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.until": "2026-12-05T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-no-until",
+      "description": "A value with no end stops the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.business_keys": "ORDER-1"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-empty-until",
+      "description": "An end of spaces is no end.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.business_keys": "ORDER-1",
+          "tenavu.debug.until": "  "
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-empty-values-no-until",
+      "description": "Entries that are all empty are no value, so no end is needed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.client_ids": " , ,"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-until-date-only",
+      "description": "A date is not an instant. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-no-offset",
+      "description": "A date-time with no Z or offset is not an instant. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-no-seconds",
+      "description": "Seconds are required. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-space",
+      "description": "The date and the time are joined by T. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06 13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-lowercase",
+      "description": "T and Z are capitals. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06t13:00:00z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-bad-offset",
+      "description": "An offset is within 23:59. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00+24:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-bad-date",
+      "description": "The date exists. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-02-30T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-text",
+      "description": "Not an instant. The deployment stops.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "tomorrow"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-until-bad-alone",
+      "description": "An end that is not an instant stops the deployment even with no value.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.until": "tomorrow"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-offset",
+      "description": "An offset is an instant: 10:00-03:00 is 13:00Z.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T10:00:00-03:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-fraction",
+      "description": "Fractions of a second are allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T13:00:00.250Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-24h",
+      "description": "Exactly 24 hours ahead is allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T12:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-24h-offset",
+      "description": "Exactly 24 hours ahead, written with an offset.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T09:00:00-03:00"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-over-24h",
+      "description": "One millisecond more than 24 hours stops the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T12:00:00.001Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-25h",
+      "description": "25 hours ahead stops the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-07T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-past",
+      "description": "A past end with a value leaves the session off, with a warning, and the deployment succeeds.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T11:59:59Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-now",
+      "description": "An end that is now is not later: off, with a warning.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2026-12-06T12:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-long-past",
+      "description": "A past end is never too far.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "req-1",
+          "tenavu.debug.until": "2020-01-01T00:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": false,
+        "warning": true,
+        "values": {
+          "client_ids": [],
+          "business_keys": [],
+          "correlation_ids": [
+            "req-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-10-values",
+      "description": "Ten values in all, across the lists, are allowed.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.client_ids": "c0,c1,c2,c3",
+          "tenavu.debug.business_keys": "b0,b1,b2",
+          "tenavu.debug.correlation_ids": "r0,r1,r2",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [
+            "c0",
+            "c1",
+            "c2",
+            "c3"
+          ],
+          "business_keys": [
+            "b0",
+            "b1",
+            "b2"
+          ],
+          "correlation_ids": [
+            "r0",
+            "r1",
+            "r2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "debug-props-11-values",
+      "description": "Eleven values stop the deployment.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.client_ids": "c0,c1,c2,c3",
+          "tenavu.debug.business_keys": "b0,b1,b2,b3",
+          "tenavu.debug.correlation_ids": "r0,r1,r2",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-11-entries-10-values",
+      "description": "Eleven entries with a repeat and an empty one are ten values.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.business_keys": "b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b3,,",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": false,
+        "on": true,
+        "warning": false,
+        "values": {
+          "client_ids": [],
+          "business_keys": [
+            "b0",
+            "b1",
+            "b2",
+            "b3",
+            "b4",
+            "b5",
+            "b6",
+            "b7",
+            "b8",
+            "b9"
+          ],
+          "correlation_ids": []
+        }
+      }
+    },
+    {
+      "id": "debug-props-same-text-two-lists",
+      "description": "The same text in two lists is two values.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.client_ids": "v0,v1,v2,v3,v4",
+          "tenavu.debug.business_keys": "v0,v1,v2,v3,v4,v5",
+          "tenavu.debug.until": "2026-12-06T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-props-too-many-and-past",
+      "description": "More than ten values stop the deployment whatever the end.",
+      "rule": "debug_properties",
+      "input": {
+        "debug_properties": {
+          "tenavu.debug.correlation_ids": "r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10",
+          "tenavu.debug.until": "2026-12-05T13:00:00Z"
+        },
+        "now": "2026-12-06T12:00:00Z"
+      },
+      "expected": {
+        "stops": true
+      }
+    },
+    {
+      "id": "debug-match-correlation",
+      "description": "The correlation id equals a configured one.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+        }
+      },
+      "expected": {
+        "matches": [
+          "correlation_id"
+        ]
+      }
+    },
+    {
+      "id": "debug-match-business-key",
+      "description": "The business key the event carries equals a configured one.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "ORDER-8841"
+        }
+      },
+      "expected": {
+        "matches": [
+          "business_key"
+        ]
+      }
+    },
+    {
+      "id": "debug-match-client",
+      "description": "The client id read at the start equals a configured one.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "client_id": "8f2c41d07a9e4b6c"
+        }
+      },
+      "expected": {
+        "matches": [
+          "client_id"
+        ]
+      }
+    },
+    {
+      "id": "debug-match-all",
+      "description": "An event can match by more than one.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f",
+          "business_key": "ORDER-8841",
+          "client_id": "8f2c41d07a9e4b6c"
+        }
+      },
+      "expected": {
+        "matches": [
+          "correlation_id",
+          "business_key",
+          "client_id"
+        ]
+      }
+    },
+    {
+      "id": "debug-match-none",
+      "description": "No value equals.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "ORDER-1",
+          "client_id": "other"
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-no-key",
+      "description": "An event with no key does not match by it.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": null,
+          "client_id": null
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-case",
+      "description": "The comparison is exact: case counts.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "order-8841"
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-spaces",
+      "description": "The comparison is exact: the event's value is not trimmed.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "ORDER-8841 "
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-prefix",
+      "description": "A prefix is not a match.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "ORDER-884"
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-other-kind",
+      "description": "A value matches only the kind it was configured for.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ],
+          "business_keys": [
+            "ORDER-8841"
+          ],
+          "correlation_ids": [
+            "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "ORDER-8841",
+          "business_key": "8f2c41d07a9e4b6c",
+          "client_id": "3f6c2a1e-9b7d-4c1a-8e2f-0d5b6a7c8e9f"
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-match-no-values",
+      "description": "With no value of a kind nothing of it matches.",
+      "rule": "debug_match",
+      "input": {
+        "debug_values": {
+          "client_ids": [
+            "8f2c41d07a9e4b6c"
+          ]
+        },
+        "debug_event": {
+          "correlation_id": "x",
+          "business_key": "ORDER-8841"
+        }
+      },
+      "expected": {
+        "matches": []
+      }
+    },
+    {
+      "id": "debug-line-info",
+      "description": "An original at INFO that DEBUG adds fields to has an extra line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "INFO",
+          "written": true,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": true
+      }
+    },
+    {
+      "id": "debug-line-below-level",
+      "description": "The extra line is written whether or not the original is.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "INFO",
+          "written": false,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": true
+      }
+    },
+    {
+      "id": "debug-line-error",
+      "description": "An original at ERROR, with a stack trace to add.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "ERROR",
+          "written": true,
+          "adds": [
+            "exception.stacktrace"
+          ]
+        }
+      },
+      "expected": {
+        "line": true
+      }
+    },
+    {
+      "id": "debug-line-already-debug",
+      "description": "An original written at DEBUG is the one line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "DEBUG",
+          "written": true,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": false
+      }
+    },
+    {
+      "id": "debug-line-already-trace",
+      "description": "An original written at TRACE is the one line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "TRACE",
+          "written": true,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": false
+      }
+    },
+    {
+      "id": "debug-line-debug-not-written",
+      "description": "An original at DEBUG that its logger does not write has its extra line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "DEBUG",
+          "written": false,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": true
+      }
+    },
+    {
+      "id": "debug-line-trace-not-written",
+      "description": "An original at TRACE that its logger does not write has its extra line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "TRACE",
+          "written": false,
+          "adds": [
+            "http.request.header.accept",
+            "url.query"
+          ]
+        }
+      },
+      "expected": {
+        "line": true
+      }
+    },
+    {
+      "id": "debug-line-nothing-to-add",
+      "description": "No field to add, no line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "INFO",
+          "written": true,
+          "adds": []
+        }
+      },
+      "expected": {
+        "line": false
+      }
+    },
+    {
+      "id": "debug-line-nothing-to-add-below",
+      "description": "No field to add, no line, also when the original is not written.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "INFO",
+          "written": false,
+          "adds": []
+        }
+      },
+      "expected": {
+        "line": false
+      }
+    },
+    {
+      "id": "debug-line-debug-nothing",
+      "description": "At DEBUG with nothing to add: no line.",
+      "rule": "debug_line",
+      "input": {
+        "debug_original": {
+          "severity": "DEBUG",
+          "written": true,
+          "adds": []
+        }
+      },
+      "expected": {
+        "line": false
+      }
+    },
+    {
+      "id": "debug-cap-first",
+      "description": "The first line of a value.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 0
+        },
+        "debug_matched": [
+          "a"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 1
+        },
+        "stopped": []
+      }
+    },
+    {
+      "id": "debug-cap-1000th",
+      "description": "The 1,000th line is written.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 999
+        },
+        "debug_matched": [
+          "a"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 1000
+        },
+        "stopped": []
+      }
+    },
+    {
+      "id": "debug-cap-1001st",
+      "description": "The 1,001st line is not written, and the value stops.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 1000
+        },
+        "debug_matched": [
+          "a"
+        ]
+      },
+      "expected": {
+        "written": false,
+        "counts": {
+          "a": 1000
+        },
+        "stopped": [
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "debug-cap-busy-value",
+      "description": "A value at its cap stops while the others go on.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 1000,
+          "b": 3
+        },
+        "debug_matched": [
+          "b"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 1000,
+          "b": 4
+        },
+        "stopped": []
+      }
+    },
+    {
+      "id": "debug-cap-two-values",
+      "description": "An event that matches two values below their cap counts for each.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 5,
+          "b": 7
+        },
+        "debug_matched": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 6,
+          "b": 8
+        },
+        "stopped": []
+      }
+    },
+    {
+      "id": "debug-cap-one-stopped",
+      "description": "An event that matches a stopped value and a live one is written, and counts for the live one only.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 1000,
+          "b": 7
+        },
+        "debug_matched": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 1000,
+          "b": 8
+        },
+        "stopped": [
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "debug-cap-all-stopped",
+      "description": "An event that matches only stopped values has no extra line.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 1000,
+          "b": 1000
+        },
+        "debug_matched": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "written": false,
+        "counts": {
+          "a": 1000,
+          "b": 1000
+        },
+        "stopped": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "debug-cap-not-matched",
+      "description": "A value the event does not match is not counted.",
+      "rule": "debug_cap",
+      "input": {
+        "debug_counts": {
+          "a": 10,
+          "b": 20
+        },
+        "debug_matched": [
+          "a"
+        ]
+      },
+      "expected": {
+        "written": true,
+        "counts": {
+          "a": 11,
+          "b": 20
+        },
+        "stopped": []
+      }
+    }
+  ]
+}
