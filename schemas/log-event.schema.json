@@ -610,7 +610,7 @@
       }
     },
     {
-      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), and has no summary, no DB or SOAP fault error type and is not an audit event.",
+      "description": "The extra line of a debug session is at DEBUG, on a trace point where DEBUG adds fields (not internal or producer.send), has no summary, is not an audit event and is not an error of a DB type or a SOAP fault. On client.start and client.end it carries a payload only when the connector is present and is not db, and on a client.end with an error.type, none.",
       "if": {
         "required": [
           "tenavu.debug_session"
@@ -646,9 +646,13 @@
             },
             {
               "required": [
-                "error.type"
+                "error.type",
+                "tenavu.trace_point"
               ],
               "properties": {
+                "tenavu.trace_point": {
+                  "const": "error"
+                },
                 "error.type": {
                   "pattern": "^(DB:|WSC:SOAP_FAULT$)"
                 }
@@ -663,36 +667,51 @@
                   "pattern": "^tenavu\\.audit$"
                 }
               }
+            },
+            {
+              "required": [
+                "tenavu.payload",
+                "error.type",
+                "tenavu.trace_point"
+              ],
+              "properties": {
+                "tenavu.trace_point": {
+                  "const": "client.end"
+                }
+              }
             }
           ]
-        }
-      }
-    },
-    {
-      "description": "A db call never carries the payload on client.start or client.end, whoever writes the event.",
-      "if": {
-        "required": [
-          "tenavu.connector",
-          "tenavu.trace_point"
-        ],
-        "properties": {
-          "tenavu.connector": {
-            "const": "db"
-          },
-          "tenavu.trace_point": {
-            "enum": [
-              "client.start",
-              "client.end"
-            ]
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "tenavu.payload",
+                "tenavu.trace_point"
+              ],
+              "properties": {
+                "tenavu.trace_point": {
+                  "enum": [
+                    "client.start",
+                    "client.end"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "tenavu.connector"
+              ],
+              "properties": {
+                "tenavu.connector": {
+                  "not": {
+                    "const": "db"
+                  }
+                }
+              }
+            }
           }
-        }
-      },
-      "then": {
-        "not": {
-          "required": [
-            "tenavu.payload"
-          ]
-        }
+        ]
       }
     },
     {
