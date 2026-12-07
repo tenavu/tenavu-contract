@@ -344,9 +344,10 @@ def business_key_received(value):
 
 
 def repeats_data(err):
-    """An error that repeats data: a DB error, a SOAP fault, or a composite error holding one among its children."""
+    """An error that repeats data: a DB error, a SOAP fault, one with an SQLException, or one holding such an error."""
     return (err["type"].split(":")[0] == "DB" or err["type"] == "WSC:SOAP_FAULT"
-            or any(repeats_data(c) for c in err.get("children", [])))
+            or "sql_state" in err or "vendor_code" in err
+            or any(repeats_data(c) for c in err.get("suppressed", []) + err.get("children", [])))
 
 
 def redact_query(query):
@@ -548,12 +549,33 @@ def usable(status):
     return isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599
 
 
+def first_sql(err):
+    """The first error holding an SQLException: itself, then what a retry gave up on, then its children."""
+    if "sql_state" in err or "vendor_code" in err:
+        return err
+    for nested in err.get("suppressed", []) + err.get("children", []):
+        found = first_sql(nested)
+        if found:
+            return found
+    return {}
+
+
+def db_codes(err):
+    out = {}
+    if err.get("sql_state"):
+        out["db.response.status_code"] = err["sql_state"]
+    if err.get("vendor_code"):
+        out["tenavu.db.vendor_code"] = err["vendor_code"]
+    return out
+
+
 def call_fields(call):
     """The fields per connector (section 1) and exception.message on error, for one call."""
     tp, err, out = call["trace_point"], call.get("error"), {}
     if tp == "error":
         if not repeats_data(err) and "description" in err:
             out["exception.message"] = cut_message(err["description"])
+        out.update(db_codes(first_sql(err)))
         return out
     if tp == "producer.send":
         # Its own row's messaging.system.name, and none of the fields per connector.
@@ -579,10 +601,7 @@ def call_fields(call):
     elif conn == "wsc":
         status = attrs.get("transport_status_code")
     elif conn == "db" and err:
-        if err.get("sql_state"):
-            out["db.response.status_code"] = err["sql_state"]
-        if err.get("vendor_code"):
-            out["tenavu.db.vendor_code"] = err["vendor_code"]
+        out.update(db_codes(err))
     elif conn == "db" and op in ("insert", "update", "delete") and "affected_rows" in call.get("result", {}):
         out["tenavu.db.affected_rows"] = call["result"]["affected_rows"]
     elif conn == "jms" and op == "consume" and not err:
