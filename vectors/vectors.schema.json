@@ -422,9 +422,7 @@
        "description": "The full type of the problem. Absent when the case does not check it.",
        "type": "string"
       },
-            "retry_after": {
-       "type": "string"
-      },
+            "retry_after": {"type": ["string", "null"], "description": "null: the header must not be sent."},
             "body_from_below": {
               "description": "true when type, title, detail, errors, code, origin and causes come from the lower problem.",
               "type": "boolean"
@@ -1258,6 +1256,7 @@
           "minimum": 100,
           "maximum": 599
         },
+        "response_headers": {"type": "object", "additionalProperties": {"type": "string"}},
         "children": {"type": "array", "items": {"$ref": "#/$defs/errorNode"}}
       }
     }
