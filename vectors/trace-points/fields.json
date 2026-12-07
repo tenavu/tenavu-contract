@@ -1133,6 +1133,20 @@
       "expected": {
         "sent": null
       }
+    },
+    {
+      "id": "category-partial-technical",
+      "description": "A partial is technical when one of its causes is.",
+      "rule": "outcome_category",
+      "input": {"trace_point": "server.end", "outcome": "partial", "status": 200, "error": false, "cause_statuses": [404, 503]},
+      "expected": {"outcome_category": "technical"}
+    },
+    {
+      "id": "category-partial-business",
+      "description": "A partial whose parts all failed for a business reason is business.",
+      "rule": "outcome_category",
+      "input": {"trace_point": "server.end", "outcome": "partial", "status": 200, "error": false, "cause_statuses": [404, 422]},
+      "expected": {"outcome_category": "business"}
     }
   ]
 }

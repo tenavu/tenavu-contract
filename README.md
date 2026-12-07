@@ -8,6 +8,7 @@ The common contract of the **tenavu** family of open-source Mule 4 connectors (`
 | Data policy | [`schemas/policy.schema.json`](schemas/policy.schema.json) | `tenavu-logger` |
 | Pack (country or company) | [`schemas/pack.schema.json`](schemas/pack.schema.json) | `tenavu-logger` |
 | Error body (RFC 9457 Problem Details) | [`schemas/problem.schema.json`](schemas/problem.schema.json) | `tenavu-errors` |
+| Error table (company catalog or application) | [`schemas/error-table.schema.json`](schemas/error-table.schema.json) | `tenavu-errors` |
 | Conformance vectors | [`vectors/`](vectors) | every connector, in its own tests |
 
 Read [`docs/contract.md`](docs/contract.md) for what each part means: the field names (OpenTelemetry semantic conventions, `tenavu.*` for what is the family's own), the data classes and their floor, the default error table and the audit event.

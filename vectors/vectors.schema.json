@@ -1,16 +1,16 @@
 {
- "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "urn:tenavu:schema:vectors:1.0",
- "title": "tenavu conformance vector file",
- "description": "The shape of a file under vectors/. Every connector loads the files of the contract version it implements and checks that its own output equals each case's expected value.",
- "type": "object",
- "required": [
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tenavu:schema:vectors:1.0",
+  "title": "tenavu conformance vector file",
+  "description": "The shape of a file under vectors/. Every connector loads the files of the contract version it implements and checks that its own output equals each case's expected value.",
+  "type": "object",
+  "required": [
   "contract",
   "kind",
   "cases"
  ],
- "additionalProperties": false,
- "properties": {
+  "additionalProperties": false,
+  "properties": {
   "contract": {
    "description": "Major.minor of the contract the vectors belong to.",
    "type": "string",
@@ -48,7 +48,7 @@
    }
   }
  },
- "allOf": [
+  "allOf": [
   {
    "if": {
     "properties": {
@@ -122,12 +122,12 @@
    }
   }
  ],
- "$defs": {
-  "id": {
+  "$defs": {
+    "id": {
    "type": "string",
    "pattern": "^[a-z][a-z0-9-]*$"
   },
-  "maskingCase": {
+    "maskingCase": {
    "type": "object",
    "required": [
     "id",
@@ -248,7 +248,7 @@
     }
    }
   },
-  "packCase": {
+    "packCase": {
    "type": "object",
    "required": [
     "id",
@@ -283,38 +283,38 @@
     }
    }
   },
-  "errorCase": {
-   "type": "object",
-   "required": [
+    "errorCase": {
+      "type": "object",
+      "required": [
     "id",
     "description",
     "scenario",
     "input",
     "expected"
    ],
-   "additionalProperties": false,
-   "properties": {
-    "id": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
      "$ref": "#/$defs/id"
     },
-    "description": {
+        "description": {
      "type": "string"
     },
-    "scenario": {
+        "scenario": {
      "description": "Documentation only: an implementation decides from the input alone (a response_status makes it an error from a called system).",
      "enum": [
       "own",
       "called"
      ]
     },
-    "config": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "type_base": {
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type_base": {
        "type": "string"
       },
-      "trusted_type_bases": {
+            "trusted_type_bases": {
        "type": "array",
        "items": {
         "type": "string",
@@ -322,21 +322,21 @@
        },
        "description": "Each base ends in / or :."
       },
-      "application_table": {
-       "description": "Application rows by Mule error type, exact or *:IDENTIFIER.",
-       "type": "object",
-       "propertyNames": {
-        "pattern": "^([A-Z][A-Z0-9_-]*|\\*):[A-Z][A-Z0-9_]*$"
-       },
-       "additionalProperties": {
-        "type": "object",
-        "required": [
+            "application_table": {
+              "description": "Application rows (company catalog and application file already merged) by Mule error type (exact or *:IDENTIFIER), response status or ANY.",
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^(([A-Z][A-Z0-9_-]*|\\*):[A-Z][A-Z0-9_]*|[45][0-9]{2}|ANY)$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
          "status",
          "slug"
         ],
-        "additionalProperties": false,
-        "properties": {
-         "status": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
           "type": "integer",
           "minimum": 400,
           "maximum": 599,
@@ -344,41 +344,48 @@
            "const": 408
           }
          },
-         "slug": {
+                  "slug": {
           "$ref": "#/$defs/id"
-         }
-        }
-       }
-      }
-     }
-    },
-    "input": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "error_type": {
+         },
+                  "title": {"type": "string", "minLength": 1},
+                  "detail": {"type": "string", "minLength": 1},
+                  "code": {"type": "string", "minLength": 1}
+                }
+              }
+            },
+            "service_name": {"type": "string", "description": "The application's own service.name, written as origin."}
+          }
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error_type": {
        "description": "The Mule error type. Absent when matching is on the response status alone.",
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$"
       },
-      "response_status": {
+            "response_status": {
        "description": "Status of the response of the called system, when there is one.",
        "type": "integer",
        "minimum": 100,
        "maximum": 599
       },
-      "response_headers": {
+            "response_headers": {
        "type": "object",
        "additionalProperties": {
         "type": "string"
        }
       },
-      "response_problem": {
+            "response_problem": {
        "description": "The problem+json body of the response, when it is one.",
        "type": "object"
-      }
-     },
-     "anyOf": [
+      },
+            "raise_error_message": {"description": "Present when the failing component is a raise-error: its description.", "type": "string"},
+            "children": {"description": "Child errors of a composite error, in route order.", "type": "array", "items": {"$ref": "#/$defs/errorNode"}},
+            "suppressed": {"description": "The retried error of a RETRY_EXHAUSTED.", "$ref": "#/$defs/errorNode"}
+          },
+          "anyOf": [
       {
        "required": [
         "error_type"
@@ -390,16 +397,16 @@
        ]
       }
      ]
-    },
-    "expected": {
-     "type": "object",
-     "required": [
+        },
+        "expected": {
+          "type": "object",
+          "required": [
       "status",
       "slug"
      ],
-     "additionalProperties": false,
-     "properties": {
-      "status": {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
        "type": "integer",
        "minimum": 400,
        "maximum": 599,
@@ -407,43 +414,57 @@
         "const": 408
        }
       },
-      "slug": {
+            "slug": {
        "$ref": "#/$defs/id",
        "description": "The slug of the table row that decided the status. When body_from_below is true, type comes from the lower problem and is not base + slug."
       },
-      "type": {
+            "type": {
        "description": "The full type of the problem. Absent when the case does not check it.",
        "type": "string"
       },
-      "retry_after": {
+            "retry_after": {
        "type": "string"
       },
-      "body_from_below": {
-       "description": "true when type, title, detail and errors come from the lower problem.",
-       "type": "boolean"
+            "body_from_below": {
+              "description": "true when type, title, detail, errors, code, origin and causes come from the lower problem.",
+              "type": "boolean"
+            },
+            "detail": {"type": "string"},
+            "code": {"type": ["string", "null"], "description": "null: the member must be absent."},
+            "origin": {"type": ["string", "null"], "description": "null: the member must be absent."},
+            "causes": {
+              "description": "status and route of each cause, in order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["status", "route"],
+                "additionalProperties": false,
+                "properties": {"status": {"type": "integer"}, "route": {"type": "integer"}}
+              }
+            },
+            "causes_omitted": {"type": "integer"}
+          }
+        }
       }
-     }
-    }
-   }
-  },
-  "tracePointCase": {
-   "type": "object",
-   "required": [
+    },
+    "tracePointCase": {
+      "type": "object",
+      "required": [
     "id",
     "description",
     "rule",
     "input",
     "expected"
    ],
-   "additionalProperties": false,
-   "properties": {
-    "id": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
      "$ref": "#/$defs/id"
     },
-    "description": {
+        "description": {
      "type": "string"
     },
-    "rule": {
+        "rule": {
      "enum": [
       "outcome",
       "query",
@@ -466,39 +487,39 @@
       "debug_client_start_payload"
      ]
     },
-    "input": {
-     "type": "object",
-     "additionalProperties": false,
-     "minProperties": 1,
-     "properties": {
-      "trace_point": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "trace_point": {
        "enum": [
         "server.end",
         "consumer.end"
        ]
       },
-      "status": {
+            "status": {
        "description": "The status the flow answers with, when it is usable.",
        "type": "integer",
        "minimum": 100,
        "maximum": 599
       },
-      "error": {
+            "error": {
        "description": "Whether the flow ended with an error.",
        "type": "boolean"
       },
-      "application_outcome": {
+            "application_outcome": {
        "type": "string"
       },
-      "outcome": {
+            "outcome": {
        "description": "tenavu.outcome as written.",
        "type": "string"
       },
-      "application_category": {
+            "application_category": {
        "description": "The category the application gave.",
        "type": "string"
       },
-      "business_key": {
+            "business_key": {
        "description": "The business key as the application gives it or the caller sent it; for business_key_received, the value of the received header or property.",
        "type": [
         "string",
@@ -508,23 +529,23 @@
         "array"
        ]
       },
-      "query": {
+            "query": {
        "description": "url.query as received, without the ?.",
        "type": "string"
       },
-      "message": {
+            "message": {
        "description": "The error description after masking.",
        "type": "string"
       },
-      "media_type": {
+            "media_type": {
        "description": "The media type the runtime holds, as text.",
        "type": "string"
       },
-      "process_stage": {
+            "process_stage": {
        "description": "tenavu.process.stage as the application passes it, after the data policy.",
        "type": "string"
       },
-      "call": {
+            "call": {
        "description": "What the runtime holds around one call: the connector and operation, whether the message's attributes after the call are the call's own, and what its attributes, result and error carry. Fields the contract says are never written are given here too, to show they stay out.",
        "type": "object",
        "additionalProperties": false,
@@ -689,7 +710,7 @@
         }
        ]
       },
-      "recorded": {
+            "recorded": {
        "description": "What one execution recorded, as given: stages, calls as their entries, and the end's error with its child errors under children.",
        "type": "object",
        "additionalProperties": false,
@@ -711,27 +732,27 @@
         }
        }
       },
-      "summary": {
+            "summary": {
        "description": "A tenavu.summary as built and masked, before the size limit.",
        "type": "object"
       },
-      "drops": {
+            "drops": {
        "description": "How many of the summary's size steps the event needs, after payload, content and stack trace.",
        "type": "integer",
        "minimum": 1,
        "maximum": 5
       },
-      "operation": {
+            "operation": {
        "description": "A connector operation as prefix:element, for automatic calls.",
        "type": "string",
        "pattern": "^[a-z-]+:[a-z-]+$"
       },
-      "source": {
+            "source": {
        "description": "The source of a flow as prefix:element.",
        "type": "string",
        "pattern": "^[a-z-]+:[a-z-]+$"
       },
-      "debug_properties": {
+            "debug_properties": {
        "description": "The four debug session properties as the environment holds them, when set.",
        "type": "object",
        "additionalProperties": false,
@@ -750,12 +771,12 @@
         }
        }
       },
-      "now": {
+            "now": {
        "description": "The moment of the deployment, as an RFC 3339 instant in UTC.",
        "type": "string",
        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
       },
-      "debug_values": {
+            "debug_values": {
        "description": "The configured values after parsing (trimmed, no empty entry, no repeat).",
        "type": "object",
        "additionalProperties": false,
@@ -780,7 +801,7 @@
         }
        }
       },
-      "debug_event": {
+            "debug_event": {
        "description": "What an event of the execution holds: its correlation id, the business key it carries and the client id read at the server.start, null when it has none.",
        "type": "object",
        "additionalProperties": false,
@@ -805,7 +826,7 @@
         }
        }
       },
-      "debug_original": {
+            "debug_original": {
        "description": "The original event of a matched execution: its severity, whether its logger writes it, and the names of the fields DEBUG would add to it.",
        "type": "object",
        "additionalProperties": false,
@@ -835,7 +856,7 @@
         }
        }
       },
-      "debug_counts": {
+            "debug_counts": {
        "description": "The extra lines already written for each configured value, by a label of the case, in this instance.",
        "type": "object",
        "additionalProperties": {
@@ -843,23 +864,28 @@
         "minimum": 0
        }
       },
-      "debug_matched": {
+            "debug_matched": {
        "description": "The labels of the configured values the event matched.",
        "type": "array",
        "items": {
         "type": "string"
        }
       },
-      "parameter": {
+            "parameter": {
        "description": "The expression the developer wrote for the operation's payload parameter; null or absent when left unset.",
        "type": [
         "string",
         "null"
        ]
-      }
-     }
-    },
-    "expected": {
+      },
+            "cause_statuses": {
+              "description": "outcome_category: the statuses of the causes the connector is given.",
+              "type": "array",
+              "items": {"type": "integer"}
+            }
+          }
+        },
+        "expected": {
      "type": "object",
      "additionalProperties": false,
      "minProperties": 1,
@@ -1033,8 +1059,8 @@
       }
      }
     }
-   },
-   "allOf": [
+      },
+      "allOf": [
     {
      "if": {
       "properties": {
@@ -1197,8 +1223,8 @@
      }
     }
    ]
-  },
-  "childError": {
+    },
+    "childError": {
    "type": "object",
    "required": [
     "type"
@@ -1215,6 +1241,25 @@
      }
     }
    }
+  },
+    "errorNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error_type"],
+      "properties": {
+        "error_type": {
+          "description": "The Mule error type. Absent when matching is on the response status alone.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$"
+        },
+        "response_status": {
+          "description": "Status of the response of the called system, when there is one.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "children": {"type": "array", "items": {"$ref": "#/$defs/errorNode"}}
+      }
+    }
   }
- }
 }

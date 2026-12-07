@@ -237,6 +237,95 @@
         "status": 410,
         "slug": "gone"
       }
+    },
+    {
+      "id": "row-by-status",
+      "description": "An application row keyed by the response status comes before the default table.",
+      "scenario": "called",
+      "config": {"application_table": {"429": {"status": 429, "slug": "too-many-requests", "code": "GEN-429"}}},
+      "input": {"error_type": "HTTP:TOO_MANY_REQUESTS", "response_status": 429},
+      "expected": {"status": 429, "slug": "too-many-requests", "code": "GEN-429"}
+    },
+    {
+      "id": "row-any-after-defaults",
+      "description": "The application's ANY row does not replace a default row that matches.",
+      "scenario": "called",
+      "config": {"application_table": {"ANY": {"status": 500, "slug": "unexpected"}}},
+      "input": {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+      "expected": {"status": 404, "slug": "not-found"}
+    },
+    {
+      "id": "row-any",
+      "description": "The application's ANY row replaces the default ANY.",
+      "scenario": "own",
+      "config": {"application_table": {"ANY": {"status": 500, "slug": "unexpected", "code": "GEN-500"}}},
+      "input": {"error_type": "APP:UNKNOWN_FAILURE"},
+      "expected": {"status": 500, "slug": "unexpected", "code": "GEN-500"}
+    },
+    {
+      "id": "raise-error-message",
+      "description": "The message of the application's own raise-error is the detail.",
+      "scenario": "own",
+      "config": {"application_table": {"ORDERS:NOT_FOUND": {"status": 404, "slug": "order-not-found", "detail": "No order has this number."}}},
+      "input": {"error_type": "ORDERS:NOT_FOUND", "raise_error_message": "Order A-1 does not exist."},
+      "expected": {"status": 404, "slug": "order-not-found", "detail": "Order A-1 does not exist."}
+    },
+    {
+      "id": "passup-code-and-origin",
+      "description": "code and origin pass up with a trusted problem.",
+      "scenario": "called",
+      "config": {"type_base": "https://api.acme.com/problems/", "trusted_type_bases": ["https://api.acme.com/problems/"]},
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/x",
+          "title": "X",
+          "status": 404,
+          "detail": "low",
+          "code": "SYS-1",
+          "origin": "payments-sys-api"
+        }
+      },
+      "expected": {"status": 404, "slug": "not-found", "body_from_below": true, "code": "SYS-1", "origin": "payments-sys-api"}
+    },
+    {
+      "id": "passup-status-changes-keeps-code",
+      "description": "When the status changes only code and origin pass up.",
+      "scenario": "called",
+      "config": {"type_base": "https://api.acme.com/problems/", "trusted_type_bases": ["https://api.acme.com/problems/"]},
+      "input": {
+        "error_type": "HTTP:INTERNAL_SERVER_ERROR",
+        "response_status": 500,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/x",
+          "title": "X",
+          "status": 500,
+          "detail": "low",
+          "code": "SYS-1",
+          "origin": "payments-sys-api"
+        }
+      },
+      "expected": {
+        "status": 502,
+        "slug": "upstream-error",
+        "body_from_below": false,
+        "code": "SYS-1",
+        "origin": "payments-sys-api",
+        "detail": "A system this API depends on failed."
+      }
+    },
+    {
+      "id": "passup-after-401-nothing",
+      "description": "After a 401 from below nothing of the lower body passes up, its code and origin included.",
+      "scenario": "called",
+      "config": {"type_base": "https://api.acme.com/problems/", "trusted_type_bases": ["https://api.acme.com/problems/"], "service_name": "orders-prc-api"},
+      "input": {
+        "error_type": "HTTP:UNAUTHORIZED",
+        "response_status": 401,
+        "response_problem": {"type": "https://api.acme.com/problems/x", "title": "X", "status": 401, "code": "SYS-1", "origin": "payments-sys-api"}
+      },
+      "expected": {"status": 500, "slug": "internal", "body_from_below": false, "code": null, "origin": "orders-prc-api"}
     }
   ]
 }

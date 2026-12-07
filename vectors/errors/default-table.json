@@ -436,6 +436,133 @@
         "status": 500,
         "slug": "internal"
       }
+    },
+    {
+      "id": "retry-keeps-status",
+      "description": "A 404 retried until exhausted is a 404.",
+      "scenario": "called",
+      "input": {"error_type": "MULE:RETRY_EXHAUSTED", "suppressed": {"error_type": "HTTP:NOT_FOUND", "response_status": 404}},
+      "expected": {"status": 404, "slug": "not-found"}
+    },
+    {
+      "id": "retry-of-timeout",
+      "description": "A retried timeout is a 504.",
+      "scenario": "called",
+      "input": {"error_type": "MULE:RETRY_EXHAUSTED", "suppressed": {"error_type": "HTTP:TIMEOUT"}},
+      "expected": {"status": 504, "slug": "upstream-timeout"}
+    },
+    {
+      "id": "retry-without-suppressed",
+      "description": "With no retried error the RETRY_EXHAUSTED row decides.",
+      "scenario": "called",
+      "input": {"error_type": "MULE:RETRY_EXHAUSTED"},
+      "expected": {"status": 503, "slug": "upstream-unavailable"}
+    },
+    {
+      "id": "composite-same-status",
+      "description": "Children with the same status give that status.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [{"error_type": "HTTP:NOT_FOUND", "response_status": 404}, {"error_type": "HTTP:NOT_FOUND", "response_status": 404}]
+      },
+      "expected": {"status": 404, "slug": "not-found", "causes": [{"status": 404, "route": 0}, {"status": 404, "route": 1}]}
+    },
+    {
+      "id": "composite-different-status",
+      "description": "Children with different statuses fall to ANY.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [{"error_type": "HTTP:NOT_FOUND", "response_status": 404}, {"error_type": "HTTP:TIMEOUT"}]
+      },
+      "expected": {"status": 500, "slug": "internal", "causes": [{"status": 404, "route": 0}, {"status": 504, "route": 1}]}
+    },
+    {
+      "id": "composite-nested",
+      "description": "A nested composite is decided by its children, and its causes are listed, depth first.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [
+          {
+            "error_type": "MULE:COMPOSITE_ROUTING",
+            "children": [{"error_type": "HTTP:SERVICE_UNAVAILABLE", "response_status": 503}, {"error_type": "HTTP:CONNECTIVITY"}]
+          },
+          {"error_type": "HTTP:SERVICE_UNAVAILABLE", "response_status": 503}
+        ]
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable",
+        "causes": [{"status": 503, "route": 0}, {"status": 503, "route": 1}, {"status": 503, "route": 1}]
+      }
+    },
+    {
+      "id": "composite-cause-limit",
+      "description": "At most 20 causes; the rest are counted.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404},
+          {"error_type": "HTTP:NOT_FOUND", "response_status": 404}
+        ]
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "causes": [
+          {"status": 404, "route": 0},
+          {"status": 404, "route": 1},
+          {"status": 404, "route": 2},
+          {"status": 404, "route": 3},
+          {"status": 404, "route": 4},
+          {"status": 404, "route": 5},
+          {"status": 404, "route": 6},
+          {"status": 404, "route": 7},
+          {"status": 404, "route": 8},
+          {"status": 404, "route": 9},
+          {"status": 404, "route": 10},
+          {"status": 404, "route": 11},
+          {"status": 404, "route": 12},
+          {"status": 404, "route": 13},
+          {"status": 404, "route": 14},
+          {"status": 404, "route": 15},
+          {"status": 404, "route": 16},
+          {"status": 404, "route": 17},
+          {"status": 404, "route": 18},
+          {"status": 404, "route": 19}
+        ],
+        "causes_omitted": 2
+      }
+    },
+    {
+      "id": "default-detail",
+      "description": "A default row has a useful detail.",
+      "scenario": "called",
+      "input": {"error_type": "HTTP:TIMEOUT"},
+      "expected": {"status": 504, "slug": "upstream-timeout", "detail": "A system this API depends on did not answer in time."}
     }
   ]
 }

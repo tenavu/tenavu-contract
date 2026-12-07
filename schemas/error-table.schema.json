@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tenavu:schema:error-table:1.0",
+  "title": "tenavu error table",
+  "description": "A company error catalog (tenavu/errors/<name>.yaml) or an application's table (tenavu/errors.yaml). Contract section 3.",
+  "type": "object",
+  "required": [
+    "tenavu_errors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "tenavu_errors": {
+      "const": 1
+    },
+    "extends": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "rows": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(([A-Z][A-Z0-9_-]*|\\*):[A-Z][A-Z0-9_]*|[45][0-9]{2}|ANY)$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "status",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599,
+            "not": {
+              "const": 408
+            }
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -29,12 +29,12 @@ for name, s in schemas.items():
         fail(f"schema {name}: {e}")
 
 # Examples in docs/contract.md, in the order they appear: log event, end with a summary, extra line of a
-# debug session, policy, pack, problem, audit event.
+# debug session, policy, pack, problem, error table, audit event.
 blocks = re.findall(r"```(json|yaml)\n(.*?)```", (root / "docs" / "contract.md").read_text(), re.S)
 docs = [json.loads(b) if k == "json" else yaml.safe_load(b) for k, b in blocks]
-if len(docs) != 7:
-    fail(f"docs/contract.md has {len(docs)} examples, expected 7")
-for kind, doc in zip(["log-event", "log-event", "log-event", "policy", "pack", "problem", "log-event"], docs):
+if len(docs) != 8:
+    fail(f"docs/contract.md has {len(docs)} examples, expected 8")
+for kind, doc in zip(["log-event", "log-event", "log-event", "policy", "pack", "problem", "error-table", "log-event"], docs):
     errs = list(V(schemas[kind]).iter_errors(doc))
     if errs:
         fail(f"docs/contract.md example for {kind}: {errs[0].message[:120]}")
@@ -297,6 +297,9 @@ def outcome_category(inp):
         return None
     if inp.get("application_category") in ("business", "technical"):
         return inp["application_category"]
+    technical = (401, 403, 407, 408, 429)
+    if inp["outcome"] == "partial" and any(s >= 500 or s in technical for s in inp.get("cause_statuses", [])):
+        return "technical"
     if inp["outcome"] != "failure":
         return "business"
     status = inp.get("status") if inp["trace_point"] == "server.end" else None
