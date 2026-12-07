@@ -521,6 +521,11 @@
       }
     },
     {
+      "description": "No tenavu.upstream.body on error for a composite error: its routes received their own responses.",
+      "if": {"required": ["tenavu.trace_point", "error.type"], "properties": {"tenavu.trace_point": {"const": "error"}, "error.type": {"const": "MULE:COMPOSITE_ROUTING"}}},
+      "then": {"not": {"required": ["tenavu.upstream.body"]}}
+    },
+    {
       "description": "A file's path, name or directory never at INFO or above.",
       "if": {
         "anyOf": [

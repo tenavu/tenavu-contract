@@ -761,6 +761,100 @@
           "exception.message": "Exception(s) were found for route(s): 0: HTTP GET on resource 'http://localhost:8081/customers/42' failed: not found (404)."
         }
       }
+    },
+    {
+      "id": "call-error-db-codes",
+      "description": "On error, a database error gives its SQLSTATE and vendor code and no message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "DB:QUERY_EXECUTION",
+            "sql_state": "23505",
+            "vendor_code": 23505,
+            "description": "row values"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.response.status_code": "23505",
+          "tenavu.db.vendor_code": 23505
+        }
+      }
+    },
+    {
+      "id": "call-error-retry-db-codes",
+      "description": "The codes of a database error a retry gave up on.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "MULE:RETRY_EXHAUSTED",
+            "suppressed": [
+              {
+                "type": "DB:QUERY_EXECUTION",
+                "sql_state": "23505",
+                "vendor_code": 23505
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.response.status_code": "23505",
+          "tenavu.db.vendor_code": 23505
+        }
+      }
+    },
+    {
+      "id": "call-error-composite-db-codes",
+      "description": "The codes of the database route of a composite, after an HTTP route.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "MULE:COMPOSITE_ROUTING",
+            "children": [
+              {
+                "type": "HTTP:TIMEOUT"
+              },
+              {
+                "type": "DB:QUERY_EXECUTION",
+                "sql_state": "23505",
+                "vendor_code": 23505
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.response.status_code": "23505",
+          "tenavu.db.vendor_code": 23505
+        }
+      }
+    },
+    {
+      "id": "call-error-db-no-sql-exception",
+      "description": "A database error with no SQLException gives neither code.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "DB:BAD_SQL_SYNTAX",
+            "description": "the statement"
+          }
+        }
+      },
+      "expected": {
+        "fields": {}
+      }
     }
   ]
 }

@@ -675,6 +675,7 @@
            "description": "The fault's detail (never written).",
            "type": "string"
           },
+          "suppressed": {"description": "The errors a retry gave up on.", "type": "array", "items": {"$ref": "#/$defs/childError"}},
           "children": {
            "description": "The child errors of a composite error (scatter-gather, parallel-foreach), each with its type and its own children.",
            "type": "array",
@@ -1232,6 +1233,8 @@
     "type": {
      "type": "string"
     },
+    "sql_state": {"type": "string"},
+    "vendor_code": {"type": "integer"},
     "children": {
      "type": "array",
      "items": {
