@@ -400,7 +400,7 @@
       "maxItems": 20,
       "items": {
         "type": "object",
-        "required": ["type", "title", "status", "detail"],
+        "required": ["type", "title", "status"],
         "additionalProperties": false,
         "properties": {
           "type": {"type": "string", "format": "uri"},
@@ -855,7 +855,7 @@
     },
     {
       "description": "Causes of a problem and the called system's body only on error.",
-      "if": {"anyOf": [{"required": ["tenavu.problem.causes"]}, {"required": ["tenavu.upstream.body"]}]},
+      "if": {"anyOf": [{"required": ["tenavu.problem.causes"]}, {"required": ["tenavu.upstream.body"]}, {"required": ["tenavu.problem.causes_omitted"]}]},
       "then": {"required": ["tenavu.trace_point"], "properties": {"tenavu.trace_point": {"const": "error"}}}
     }
   ]

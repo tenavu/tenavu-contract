@@ -352,7 +352,8 @@
                   "code": {"type": "string", "minLength": 1}
                 }
               }
-            }
+            },
+            "service_name": {"type": "string", "description": "The application's own service.name, written as origin."}
           }
         },
         "input": {
