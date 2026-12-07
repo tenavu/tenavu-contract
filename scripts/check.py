@@ -344,9 +344,10 @@ def business_key_received(value):
 
 
 def repeats_data(err):
-    """An error that repeats data: a DB error, a SOAP fault, or a composite error holding one among its children."""
+    """An error that repeats data: a DB error, a SOAP fault, one with an SQLException, or one holding such an error."""
     return (err["type"].split(":")[0] == "DB" or err["type"] == "WSC:SOAP_FAULT"
-            or any(repeats_data(c) for c in err.get("children", [])))
+            or "sql_state" in err or "vendor_code" in err
+            or any(repeats_data(c) for c in err.get("suppressed", []) + err.get("children", [])))
 
 
 def redact_query(query):

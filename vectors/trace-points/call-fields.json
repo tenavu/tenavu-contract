@@ -793,6 +793,7 @@
           "trace_point": "error",
           "error": {
             "type": "MULE:RETRY_EXHAUSTED",
+            "description": "Retries exhausted: row values",
             "suppressed": [
               {
                 "type": "DB:QUERY_EXECUTION",
@@ -854,6 +855,26 @@
       },
       "expected": {
         "fields": {}
+      }
+    },
+    {
+      "id": "call-error-mapped-db",
+      "description": "A database error under another type keeps its codes and loses its message.",
+      "rule": "call",
+      "input": {
+        "call": {
+          "trace_point": "error",
+          "error": {
+            "type": "APP:LOOKUP",
+            "description": "row values",
+            "sql_state": "23505"
+          }
+        }
+      },
+      "expected": {
+        "fields": {
+          "db.response.status_code": "23505"
+        }
       }
     }
   ]
