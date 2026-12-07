@@ -326,6 +326,35 @@
         "response_problem": {"type": "https://api.acme.com/problems/x", "title": "X", "status": 401, "code": "SYS-1", "origin": "payments-sys-api"}
       },
       "expected": {"status": 500, "slug": "internal", "body_from_below": false, "code": null, "origin": "orders-prc-api"}
+    },
+    {
+      "id": "passup-invalid-member",
+      "description": "An invalid member of a trusted problem is left out and the others pass up.",
+      "scenario": "called",
+      "config": {
+        "type_base": "https://api.acme.com/problems/",
+        "trusted_type_bases": [
+          "https://api.acme.com/problems/"
+        ]
+      },
+      "input": {
+        "error_type": "HTTP:NOT_FOUND",
+        "response_status": 404,
+        "response_problem": {
+          "type": "https://api.acme.com/problems/order-not-found",
+          "title": "Order not found",
+          "code": 42,
+          "origin": "orders-sys-api"
+        }
+      },
+      "expected": {
+        "status": 404,
+        "slug": "not-found",
+        "type": "https://api.acme.com/problems/order-not-found",
+        "body_from_below": true,
+        "code": null,
+        "origin": "orders-sys-api"
+      }
     }
   ]
 }

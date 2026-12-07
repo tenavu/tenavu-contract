@@ -563,6 +563,35 @@
       "scenario": "called",
       "input": {"error_type": "HTTP:TIMEOUT"},
       "expected": {"status": 504, "slug": "upstream-timeout", "detail": "A system this API depends on did not answer in time."}
+    },
+    {
+      "id": "composite-no-retry-after",
+      "description": "A composite sends no Retry-After, whatever its routes received.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [
+          {
+            "error_type": "HTTP:SERVICE_UNAVAILABLE",
+            "response_status": 503,
+            "response_headers": {
+              "Retry-After": "10"
+            }
+          },
+          {
+            "error_type": "HTTP:SERVICE_UNAVAILABLE",
+            "response_status": 503,
+            "response_headers": {
+              "Retry-After": "60"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable",
+        "retry_after": null
+      }
     }
   ]
 }
