@@ -314,6 +314,18 @@
         "origin": "payments-sys-api",
         "detail": "A system this API depends on failed."
       }
+    },
+    {
+      "id": "passup-after-401-nothing",
+      "description": "After a 401 from below nothing of the lower body passes up, its code and origin included.",
+      "scenario": "called",
+      "config": {"type_base": "https://api.acme.com/problems/", "trusted_type_bases": ["https://api.acme.com/problems/"]},
+      "input": {
+        "error_type": "HTTP:UNAUTHORIZED",
+        "response_status": 401,
+        "response_problem": {"type": "https://api.acme.com/problems/x", "title": "X", "status": 401, "code": "SYS-1", "origin": "payments-sys-api"}
+      },
+      "expected": {"status": 500, "slug": "internal", "body_from_below": false, "code": null}
     }
   ]
 }

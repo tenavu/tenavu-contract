@@ -347,9 +347,9 @@
                   "slug": {
           "$ref": "#/$defs/id"
          },
-                  "title": {"type": "string"},
-                  "detail": {"type": "string"},
-                  "code": {"type": "string"}
+                  "title": {"type": "string", "minLength": 1},
+                  "detail": {"type": "string", "minLength": 1},
+                  "code": {"type": "string", "minLength": 1}
                 }
               }
             }
@@ -429,8 +429,8 @@
               "type": "boolean"
             },
             "detail": {"type": "string"},
-            "code": {"type": "string"},
-            "origin": {"type": "string"},
+            "code": {"type": ["string", "null"], "description": "null: the member must be absent."},
+            "origin": {"type": ["string", "null"], "description": "null: the member must be absent."},
             "causes": {
               "description": "status and route of each cause, in order.",
               "type": "array",
@@ -447,23 +447,23 @@
       }
     },
     "tracePointCase": {
-   "type": "object",
-   "required": [
+      "type": "object",
+      "required": [
     "id",
     "description",
     "rule",
     "input",
     "expected"
    ],
-   "additionalProperties": false,
-   "properties": {
-    "id": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
      "$ref": "#/$defs/id"
     },
-    "description": {
+        "description": {
      "type": "string"
     },
-    "rule": {
+        "rule": {
      "enum": [
       "outcome",
       "query",
@@ -486,39 +486,39 @@
       "debug_client_start_payload"
      ]
     },
-    "input": {
-     "type": "object",
-     "additionalProperties": false,
-     "minProperties": 1,
-     "properties": {
-      "trace_point": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "trace_point": {
        "enum": [
         "server.end",
         "consumer.end"
        ]
       },
-      "status": {
+            "status": {
        "description": "The status the flow answers with, when it is usable.",
        "type": "integer",
        "minimum": 100,
        "maximum": 599
       },
-      "error": {
+            "error": {
        "description": "Whether the flow ended with an error.",
        "type": "boolean"
       },
-      "application_outcome": {
+            "application_outcome": {
        "type": "string"
       },
-      "outcome": {
+            "outcome": {
        "description": "tenavu.outcome as written.",
        "type": "string"
       },
-      "application_category": {
+            "application_category": {
        "description": "The category the application gave.",
        "type": "string"
       },
-      "business_key": {
+            "business_key": {
        "description": "The business key as the application gives it or the caller sent it; for business_key_received, the value of the received header or property.",
        "type": [
         "string",
@@ -528,23 +528,23 @@
         "array"
        ]
       },
-      "query": {
+            "query": {
        "description": "url.query as received, without the ?.",
        "type": "string"
       },
-      "message": {
+            "message": {
        "description": "The error description after masking.",
        "type": "string"
       },
-      "media_type": {
+            "media_type": {
        "description": "The media type the runtime holds, as text.",
        "type": "string"
       },
-      "process_stage": {
+            "process_stage": {
        "description": "tenavu.process.stage as the application passes it, after the data policy.",
        "type": "string"
       },
-      "call": {
+            "call": {
        "description": "What the runtime holds around one call: the connector and operation, whether the message's attributes after the call are the call's own, and what its attributes, result and error carry. Fields the contract says are never written are given here too, to show they stay out.",
        "type": "object",
        "additionalProperties": false,
@@ -709,7 +709,7 @@
         }
        ]
       },
-      "recorded": {
+            "recorded": {
        "description": "What one execution recorded, as given: stages, calls as their entries, and the end's error with its child errors under children.",
        "type": "object",
        "additionalProperties": false,
@@ -731,27 +731,27 @@
         }
        }
       },
-      "summary": {
+            "summary": {
        "description": "A tenavu.summary as built and masked, before the size limit.",
        "type": "object"
       },
-      "drops": {
+            "drops": {
        "description": "How many of the summary's size steps the event needs, after payload, content and stack trace.",
        "type": "integer",
        "minimum": 1,
        "maximum": 5
       },
-      "operation": {
+            "operation": {
        "description": "A connector operation as prefix:element, for automatic calls.",
        "type": "string",
        "pattern": "^[a-z-]+:[a-z-]+$"
       },
-      "source": {
+            "source": {
        "description": "The source of a flow as prefix:element.",
        "type": "string",
        "pattern": "^[a-z-]+:[a-z-]+$"
       },
-      "debug_properties": {
+            "debug_properties": {
        "description": "The four debug session properties as the environment holds them, when set.",
        "type": "object",
        "additionalProperties": false,
@@ -770,12 +770,12 @@
         }
        }
       },
-      "now": {
+            "now": {
        "description": "The moment of the deployment, as an RFC 3339 instant in UTC.",
        "type": "string",
        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
       },
-      "debug_values": {
+            "debug_values": {
        "description": "The configured values after parsing (trimmed, no empty entry, no repeat).",
        "type": "object",
        "additionalProperties": false,
@@ -800,7 +800,7 @@
         }
        }
       },
-      "debug_event": {
+            "debug_event": {
        "description": "What an event of the execution holds: its correlation id, the business key it carries and the client id read at the server.start, null when it has none.",
        "type": "object",
        "additionalProperties": false,
@@ -825,7 +825,7 @@
         }
        }
       },
-      "debug_original": {
+            "debug_original": {
        "description": "The original event of a matched execution: its severity, whether its logger writes it, and the names of the fields DEBUG would add to it.",
        "type": "object",
        "additionalProperties": false,
@@ -855,7 +855,7 @@
         }
        }
       },
-      "debug_counts": {
+            "debug_counts": {
        "description": "The extra lines already written for each configured value, by a label of the case, in this instance.",
        "type": "object",
        "additionalProperties": {
@@ -863,23 +863,28 @@
         "minimum": 0
        }
       },
-      "debug_matched": {
+            "debug_matched": {
        "description": "The labels of the configured values the event matched.",
        "type": "array",
        "items": {
         "type": "string"
        }
       },
-      "parameter": {
+            "parameter": {
        "description": "The expression the developer wrote for the operation's payload parameter; null or absent when left unset.",
        "type": [
         "string",
         "null"
        ]
-      }
-     }
-    },
-    "expected": {
+      },
+            "cause_statuses": {
+              "description": "outcome_category: the statuses of the causes the connector is given.",
+              "type": "array",
+              "items": {"type": "integer"}
+            }
+          }
+        },
+        "expected": {
      "type": "object",
      "additionalProperties": false,
      "minProperties": 1,
@@ -1053,8 +1058,8 @@
       }
      }
     }
-   },
-   "allOf": [
+      },
+      "allOf": [
     {
      "if": {
       "properties": {
@@ -1217,7 +1222,7 @@
      }
     }
    ]
-  },
+    },
     "childError": {
    "type": "object",
    "required": [

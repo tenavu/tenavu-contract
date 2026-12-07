@@ -400,7 +400,7 @@
       "maxItems": 20,
       "items": {
         "type": "object",
-        "required": ["status"],
+        "required": ["type", "title", "status", "detail"],
         "additionalProperties": false,
         "properties": {
           "type": {"type": "string", "format": "uri"},
@@ -413,7 +413,8 @@
         }
       }
     },
-    "tenavu.upstream.body": {"description": "The called system's error body, masked, at most 2000 code points and '...'.", "type": "string", "maxLength": 2003}
+    "tenavu.upstream.body": {"description": "The called system's error body, masked, at most 2000 code points and '...'.", "type": "string", "maxLength": 2003},
+    "tenavu.problem.causes_omitted": {"type": "integer", "minimum": 1}
   },
   "patternProperties": {
     "^(?!tenavu\\.|otel\\.)[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$": {

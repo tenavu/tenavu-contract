@@ -297,6 +297,9 @@ def outcome_category(inp):
         return None
     if inp.get("application_category") in ("business", "technical"):
         return inp["application_category"]
+    technical = (401, 403, 407, 408, 429)
+    if inp["outcome"] == "partial" and any(s >= 500 or s in technical for s in inp.get("cause_statuses", [])):
+        return "technical"
     if inp["outcome"] != "failure":
         return "business"
     status = inp.get("status") if inp["trace_point"] == "server.end" else None
