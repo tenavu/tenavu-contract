@@ -319,12 +319,12 @@
       "minLength": 1
     },
     "db.response.status_code": {
-      "description": "On client.end of a failed db call: the SQLSTATE of the first SQLException in the error's cause chain.",
+      "description": "On client.end of a failed db call and on error for a database error: the SQLSTATE of the first SQLException.",
       "type": "string",
       "minLength": 1
     },
     "tenavu.db.vendor_code": {
-      "description": "On client.end of a failed db call: the vendor error code of that SQLException; left out when it is 0.",
+      "description": "On client.end of a failed db call and on error for a database error: the vendor error code of that SQLException; left out when it is 0.",
       "type": "integer",
       "not": {
         "const": 0
