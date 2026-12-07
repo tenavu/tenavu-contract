@@ -592,6 +592,23 @@
         "slug": "upstream-unavailable",
         "retry_after": null
       }
+    },
+    {
+      "id": "retry-after-malformed",
+      "description": "A Retry-After that is neither delta-seconds nor an HTTP-date is not sent.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:SERVICE_UNAVAILABLE",
+        "response_status": 503,
+        "response_headers": {
+          "Retry-After": "soon"
+        }
+      },
+      "expected": {
+        "status": 503,
+        "slug": "upstream-unavailable",
+        "retry_after": null
+      }
     }
   ]
 }
