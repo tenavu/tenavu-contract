@@ -391,7 +391,29 @@
     },
     "tenavu.audit.resource.id": {
       "type": "string"
-    }
+    },
+    "tenavu.problem.code": {"type": "string", "minLength": 1},
+    "tenavu.problem.origin": {"type": "string", "minLength": 1},
+    "tenavu.problem.causes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["status"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"type": "string", "format": "uri"},
+          "title": {"type": "string"},
+          "status": {"type": "integer", "minimum": 400, "maximum": 599, "not": {"const": 408}},
+          "detail": {"type": "string"},
+          "code": {"type": "string", "minLength": 1},
+          "origin": {"type": "string", "minLength": 1},
+          "route": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "tenavu.upstream.body": {"description": "The called system's error body, masked, at most 2000 code points and '...'.", "type": "string", "maxLength": 2003}
   },
   "patternProperties": {
     "^(?!tenavu\\.|otel\\.)[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$": {
@@ -492,7 +514,8 @@
                 "exception.stacktrace"
               ]
             }
-          }
+          },
+          {"not": {"required": ["tenavu.upstream.body"]}}
         ]
       }
     },
@@ -828,6 +851,11 @@
           }
         }
       }
+    },
+    {
+      "description": "Causes of a problem and the called system's body only on error.",
+      "if": {"anyOf": [{"required": ["tenavu.problem.causes"]}, {"required": ["tenavu.upstream.body"]}]},
+      "then": {"required": ["tenavu.trace_point"], "properties": {"tenavu.trace_point": {"const": "error"}}}
     }
   ]
 }

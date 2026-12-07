@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:problem:1.0",
   "title": "tenavu problem",
-  "description": "The error body of the tenavu contract 1.0: RFC 9457 Problem Details, media type application/problem+json. Never carries error.description, error.detailedDescription, a stack trace or the body of a called system, except a problem whose type starts with a base listed in tenavu.errors.trusted_type_bases and whose status the application returns unchanged. Draft, 2026-12-02.",
+  "description": "The error body of the tenavu contract 1.0: RFC 9457 Problem Details, media type application/problem+json. Never carries error.description, error.detailedDescription, a stack trace or the body of a called system, except a problem whose type starts with a base listed in tenavu.errors.trusted_type_bases and the message of the application's own raise-error. Draft, 2026-12-02.",
   "type": "object",
   "required": [
     "type",
@@ -32,7 +32,7 @@
       "description": "Always 4xx or 5xx, and never 408."
     },
     "detail": {
-      "description": "Safe, human text for this occurrence; written by the application or the table, never taken from a Mule error. A trusted problem passed up from a called system keeps its own detail.",
+      "description": "Safe, human text for this occurrence: from the table, or the message of the application's own raise-error; never taken from another Mule error. A trusted problem passed up from a called system keeps its own detail.",
       "type": "string"
     },
     "instance": {
@@ -45,7 +45,7 @@
       "minLength": 1
     },
     "errors": {
-      "description": "Validation errors (status 400), one per problem found; a trusted problem passed up from a called system keeps its own errors.",
+      "description": "Only what the application passes; a trusted problem passed up from a called system keeps its own errors.",
       "type": "array",
       "items": {
         "type": "object",
@@ -71,7 +71,33 @@
         },
         "additionalProperties": false
       }
-    }
+    },
+    "code": {"description": "The company's own error code.", "type": "string", "minLength": 1},
+    "origin": {
+      "description": "service.name of the application where the failure was first answered with a problem.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causes": {
+      "description": "The failed parts of a composite error.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["status"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"type": "string", "format": "uri"},
+          "title": {"type": "string"},
+          "status": {"type": "integer", "minimum": 400, "maximum": 599, "not": {"const": 408}},
+          "detail": {"type": "string"},
+          "code": {"type": "string", "minLength": 1},
+          "origin": {"type": "string", "minLength": 1},
+          "route": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "causes_omitted": {"type": "integer", "minimum": 1}
   },
   "patternProperties": {
     "^[A-Za-z][A-Za-z0-9_]{2,}$": {
