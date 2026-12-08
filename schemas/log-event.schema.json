@@ -383,14 +383,15 @@
     },
     "tenavu.audit.action": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*$"
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
     },
     "tenavu.audit.resource.type": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*$"
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
     },
     "tenavu.audit.resource.id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "tenavu.problem.code": {"type": "string", "minLength": 1},
     "tenavu.problem.origin": {"type": "string", "minLength": 1},
@@ -783,7 +784,22 @@
           "tenavu.audit.resource.type",
           "tenavu.outcome"
         ],
+        "propertyNames": {
+          "enum": [
+            "timestamp", "severity_text", "severity_number", "body", "trace_id", "span_id", "otel.event.name",
+            "service.name", "service.version", "deployment.environment.name", "tenavu.contract.version",
+            "tenavu.correlation_id", "tenavu.flow.name", "tenavu.api.layer", "tenavu.business.key",
+            "tenavu.audit.client.id", "tenavu.audit.action", "tenavu.audit.resource.type",
+            "tenavu.audit.resource.id", "tenavu.outcome", "user.id", "tenavu.masked_fields", "tenavu.truncated"
+          ]
+        },
         "properties": {
+          "severity_text": {
+            "const": "INFO"
+          },
+          "severity_number": {
+            "const": 9
+          },
           "tenavu.outcome": {
             "enum": [
               "success",
