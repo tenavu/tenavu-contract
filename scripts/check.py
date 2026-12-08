@@ -63,6 +63,9 @@ for label, extra, valid in [
     ("with an action not normalised", {"tenavu.audit.action": "UPDATE"}, False),
     ("with a doubled underscore", {"tenavu.audit.resource.type": "purchase__order"}, False),
     ("with an empty resource id", {"tenavu.audit.resource.id": ""}, False),
+    ("with content", {"tenavu.content": {"a": 1}}, False),
+    ("with an attribute of the application's own", {"com.acme.reason": "x"}, False),
+    ("with a trace point", {"tenavu.trace_point": "internal"}, False),
 ]:
     if V(schemas["log-event"]).is_valid(dict(audit, **extra)) != valid:
         fail(f"audit event {label}: expected {'valid' if valid else 'invalid'}")

@@ -572,11 +572,13 @@ What every audit event holds. How the application gives each value, and what a c
 
 - Required: `tenavu.audit.client.id`, `tenavu.audit.action`, `tenavu.audit.resource.type` and `tenavu.outcome`; optional: `tenavu.audit.resource.id`, `tenavu.business.key` (given by the application: the connectors share no memory) and `user.id`. When no client is identified (for example a `denied` before authentication), `tenavu.audit.client.id` is the reserved value `anonymous`.
 - Severity: always `INFO` (`severity_number` 9), whatever the outcome; a query tells a refusal by `tenavu.outcome`.
-- `body` is the application's message, masked like any value outside `content` and `payload`; when the application gives none, it is the action and the resource type as written, with one space between (`update order`).
-- Names: `tenavu.audit.action` and `tenavu.audit.resource.type` are normalised as `tenavu.process.stage` is, and `tenavu.outcome` too (section 1, process stage): `UPDATE` becomes `update`, `Purchase Order` `purchase_order`. When a required value is left out by that rule, or the outcome is none of the three, there is no audit event: a connector NEVER makes one up.
-- `tenavu.audit.resource.id` is left out when empty. It is masked like any value outside `content` and `payload`. `tenavu.business.key` follows the value and data rules of section 1, business key.
+- Fields: an audit event holds the envelope of section 1 and the fields of this section, and nothing else: no `tenavu.content`, no trace point, no attribute of the application's own.
+- Names: `tenavu.audit.action` and `tenavu.audit.resource.type` are normalised as `tenavu.process.stage` is (section 1, process stage): `UPDATE` becomes `update`, `Purchase Order` `purchase_order`. `tenavu.outcome` is exactly one of its three values. When a name is empty after normalising, or masking would change it, or the outcome is none of the three, there is no audit event: a connector NEVER makes one up, and writes no `redacted` in its place.
+- `body` is the application's message, masked like any value outside `content` and `payload` and then cut as `exception.message` is. When the application gives none, or only spaces, it is the action and the resource type as the event holds them, with one space between (`update order`), not masked again.
+- `tenavu.audit.resource.id` follows the value rule and the data rule of the business key (section 1): a record's identifier is written whole or left out, never masked in part, so that two records are never joined. `tenavu.business.key` follows the same two rules.
+- An empty client id is no client: `anonymous`.
 - Actor: the client application (`tenavu.audit.client.id`); `user.id` only when the token carries an end user. The `client_secret` NEVER appears (floor).
-- `user.id` is class `personal`. In a log event it is always `[REDACTED]` (section 2); the audit connector's configuration may release it in an audit event.
+- `user.id` is class `personal`. In a log event it is always `[REDACTED]` (section 2); the audit connector's configuration may release it in an audit event. A released value passes the floor detectors only, no neutral or pack detector, so that an e-mail used as a user id stays readable.
 - `tenavu.outcome`: `success`, `failure` or `denied`. Goes through the `tenavu.audit` logger.
 - Business events from `audit-logging-lib` become trace points and fields of the log event; only domain events keep an `otel.event.name` of the application's own:
 
