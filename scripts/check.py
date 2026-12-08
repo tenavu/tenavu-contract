@@ -55,6 +55,18 @@ for label, event, valid in cases:
     if V(schemas["log-event"]).is_valid(event) != valid:
         fail(f"tenavu.duration_ms {label}: expected {'valid' if valid else 'invalid'}")
 
+# An audit event is INFO, its names are lowercase snake_case as a process stage, and an empty resource id is left out.
+audit = docs[7] if len(docs) == 8 else {}
+for label, extra, valid in [
+    ("with a digit first in the action", {"tenavu.audit.action": "3ds_check"}, True),
+    ("at WARN", {"severity_text": "WARN", "severity_number": 13}, False),
+    ("with an action not normalised", {"tenavu.audit.action": "UPDATE"}, False),
+    ("with a doubled underscore", {"tenavu.audit.resource.type": "purchase__order"}, False),
+    ("with an empty resource id", {"tenavu.audit.resource.id": ""}, False),
+]:
+    if V(schemas["log-event"]).is_valid(dict(audit, **extra)) != valid:
+        fail(f"audit event {label}: expected {'valid' if valid else 'invalid'}")
+
 # The trace points of 1.0 draft before 2026-12-04 are gone, and the fields a trace point fills are typed.
 for label, extra, valid in [
     ("old trace point", {"tenavu.trace_point": "START"}, False),

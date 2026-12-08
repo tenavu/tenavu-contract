@@ -549,7 +549,7 @@ rows:
 
 ## 4. Audit event
 
-Only what the logger needs so it does not block `tenavu-audit` later; the rest belongs to that connector.
+What every audit event holds. How the application gives each value, and what a connector does when it writes none, belongs to `tenavu-audit`.
 
 ```json
 {
@@ -571,6 +571,10 @@ Only what the logger needs so it does not block `tenavu-audit` later; the rest b
 ```
 
 - Required: `tenavu.audit.client.id`, `tenavu.audit.action`, `tenavu.audit.resource.type` and `tenavu.outcome`; optional: `tenavu.audit.resource.id`, `tenavu.business.key` (given by the application: the connectors share no memory) and `user.id`. When no client is identified (for example a `denied` before authentication), `tenavu.audit.client.id` is the reserved value `anonymous`.
+- Severity: always `INFO` (`severity_number` 9), whatever the outcome; a query tells a refusal by `tenavu.outcome`.
+- `body` is the application's message, masked like any value outside `content` and `payload`; when the application gives none, it is the action and the resource type as written, with one space between (`update order`).
+- Names: `tenavu.audit.action` and `tenavu.audit.resource.type` are normalised as `tenavu.process.stage` is, and `tenavu.outcome` too (section 1, process stage): `UPDATE` becomes `update`, `Purchase Order` `purchase_order`. When a required value is left out by that rule, or the outcome is none of the three, there is no audit event: a connector NEVER makes one up.
+- `tenavu.audit.resource.id` is left out when empty. It is masked like any value outside `content` and `payload`. `tenavu.business.key` follows the value and data rules of section 1, business key.
 - Actor: the client application (`tenavu.audit.client.id`); `user.id` only when the token carries an end user. The `client_secret` NEVER appears (floor).
 - `user.id` is class `personal`. In a log event it is always `[REDACTED]` (section 2); the audit connector's configuration may release it in an audit event.
 - `tenavu.outcome`: `success`, `failure` or `denied`. Goes through the `tenavu.audit` logger.
