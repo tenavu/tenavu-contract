@@ -365,6 +365,26 @@ def repeats_data(err):
             or any(repeats_data(c) for c in err.get("suppressed", []) + err.get("children", [])))
 
 
+def composite_response(response):
+    """Which sub-requests failed and what a cause takes from one (section 3, composite responses); the table is not checked."""
+    failed = [i for i in response["compositeResponse"] if not (200 <= i["httpStatusCode"] <= 299 or i["httpStatusCode"] == 304)]
+    causes = []
+    for item in failed[:20]:
+        cause, body = {}, item.get("body")
+        if isinstance(item.get("referenceId"), str) and item["referenceId"]:
+            cause["referenceId"] = item["referenceId"]
+        if isinstance(body, list) and body and isinstance(body[0], dict):
+            code = body[0].get("errorCode")
+            if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}", code):
+                cause["upstreamCode"] = code
+        causes.append(cause)
+    out = {"outcome": "partial" if failed else "success", "causes": causes,
+           "failed_statuses": [i["httpStatusCode"] for i in failed]}
+    if len(failed) > 20:
+        out["causes_omitted"] = len(failed) - 20
+    return out
+
+
 def redact_query(query):
     pieces, masked = [], False
     for piece in query.split("&"):
@@ -675,6 +695,11 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
         if c["id"] in ids:
             fail(f"duplicate case id {c['id']}")
         ids.add(c["id"])
+        if d["kind"] == "composite-response":
+            got, exp = composite_response(c["input"]["response"]), c["expected"]
+            seen = dict(exp, causes=[{k: v for k, v in x.items() if k in ("referenceId", "upstreamCode")} for x in exp["causes"]])
+            if got != seen:
+                fail(f"{c['id']}: expected {seen}, the rule gives {got}")
         if d["kind"] == "trace-points":
             inp, exp, rule = c["input"], c["expected"], c["rule"]
             got = {"outcome": lambda: {"outcome": outcome(inp)},

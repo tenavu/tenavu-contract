@@ -21,7 +21,8 @@
     "masking",
     "errors",
     "packs",
-    "trace-points"
+    "trace-points",
+    "composite-response"
    ]
   },
   "description": {
@@ -43,12 +44,16 @@
      },
      {
       "$ref": "#/$defs/tracePointCase"
+     },
+     {
+      "$ref": "#/$defs/compositeResponseCase"
      }
     ]
    }
   }
  },
   "allOf": [
+  {"if": {"properties": {"kind": {"const": "composite-response"}}}, "then": {"properties": {"cases": {"items": {"$ref": "#/$defs/compositeResponseCase"}}}}},
   {
    "if": {
     "properties": {
@@ -283,6 +288,50 @@
     }
    }
   },
+    "compositeResponseCase": {
+      "type": "object",
+      "required": ["id", "description", "input", "expected"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "description": {"type": "string"},
+        "input": {
+          "type": "object",
+          "required": ["response"],
+          "additionalProperties": false,
+          "properties": {
+            "response": {"type": "object", "required": ["compositeResponse"]},
+            "application_table": {"type": "object"}
+          }
+        },
+        "expected": {
+          "type": "object",
+          "required": ["outcome", "causes", "failed_statuses"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {"enum": ["success", "partial"]},
+            "failed_statuses": {"type": "array", "items": {"type": "integer"}},
+            "causes_omitted": {"type": "integer", "minimum": 1},
+            "causes": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": ["status", "slug"],
+                "additionalProperties": false,
+                "properties": {
+                  "status": {"type": "integer"},
+                  "slug": {"type": "string"},
+                  "code": {"type": "string"},
+                  "referenceId": {"type": "string"},
+                  "upstreamCode": {"type": "string"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "errorCase": {
       "type": "object",
       "required": [
