@@ -1,0 +1,751 @@
+{
+  "contract": "1.0",
+  "kind": "composite-response",
+  "description": "Reading a Salesforce composite response.",
+  "cases": [
+    {
+      "id": "composite-response-success",
+      "description": "2xx and 304 are not failures.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 200,
+              "httpHeaders": {},
+              "body": {
+                "id": "001EXAMPLE",
+                "success": true,
+                "errors": []
+              }
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 201,
+              "httpHeaders": {},
+              "body": {
+                "id": "001EXAMPLE",
+                "success": true,
+                "errors": []
+              }
+            },
+            {
+              "referenceId": "c",
+              "httpStatusCode": 304,
+              "httpHeaders": {},
+              "body": {
+                "id": "001EXAMPLE",
+                "success": true,
+                "errors": []
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "success",
+        "causes": [],
+        "failed_statuses": []
+      }
+    },
+    {
+      "id": "composite-response-empty",
+      "description": "Nothing asked, nothing failed.",
+      "input": {
+        "response": {
+          "compositeResponse": []
+        }
+      },
+      "expected": {
+        "outcome": "success",
+        "causes": [],
+        "failed_statuses": []
+      }
+    },
+    {
+      "id": "composite-response-halted",
+      "description": "One failed between two that succeeded.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "newAccount",
+              "httpStatusCode": 201,
+              "httpHeaders": {},
+              "body": {
+                "id": "001EXAMPLE",
+                "success": true,
+                "errors": []
+              }
+            },
+            {
+              "referenceId": "newContact",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "PROCESSING_HALTED",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            },
+            {
+              "referenceId": "otherAccount",
+              "httpStatusCode": 201,
+              "httpHeaders": {},
+              "body": {
+                "id": "001EXAMPLE",
+                "success": true,
+                "errors": []
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "newContact",
+            "upstreamCode": "PROCESSING_HALTED"
+          }
+        ],
+        "failed_statuses": [
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-all-failed",
+      "description": "An allOrNone rollback is still partial.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "PROCESSING_HALTED",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "REQUIRED_FIELD_MISSING",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "a",
+            "upstreamCode": "PROCESSING_HALTED"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "b",
+            "upstreamCode": "REQUIRED_FIELD_MISSING"
+          }
+        ],
+        "failed_statuses": [
+          400,
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-table",
+      "description": "A sub-request is decided as a called system's response with that status.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 401,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "INVALID_SESSION_ID",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 404,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "NOT_FOUND",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 500,
+            "slug": "internal",
+            "referenceId": "a",
+            "upstreamCode": "INVALID_SESSION_ID"
+          },
+          {
+            "status": 404,
+            "slug": "not-found",
+            "referenceId": "b",
+            "upstreamCode": "NOT_FOUND"
+          }
+        ],
+        "failed_statuses": [
+          401,
+          404
+        ]
+      }
+    },
+    {
+      "id": "composite-response-application-row",
+      "description": "The application's status row decides.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "INVALID_FIELD",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            }
+          ]
+        },
+        "application_table": {
+          "400": {
+            "status": 400,
+            "slug": "order-rejected",
+            "code": "ORD-400"
+          }
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "order-rejected",
+            "code": "ORD-400",
+            "referenceId": "a",
+            "upstreamCode": "INVALID_FIELD"
+          }
+        ],
+        "failed_statuses": [
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-not-a-code",
+      "description": "A sentence as errorCode, a body that is not an array and a referenceId that is not text give nothing.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "Jane Doe was not found",
+                  "message": "Example message with a value: Jane Doe"
+                }
+              ]
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": {
+                "errorCode": "NOT_FOUND"
+              }
+            },
+            {
+              "referenceId": 7,
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "a"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "b"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request"
+          }
+        ],
+        "failed_statuses": [
+          400,
+          400,
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-limit",
+      "description": "At most 20 causes; the rest are counted.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "r0",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r1",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r2",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r3",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r4",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r5",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r6",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r7",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r8",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r9",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r10",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r11",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r12",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r13",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r14",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r15",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r16",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r17",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r18",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r19",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r20",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r21",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "r22",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r0"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r1"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r2"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r3"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r4"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r5"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r6"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r7"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r8"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r9"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r10"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r11"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r12"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r13"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r14"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r15"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r16"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r17"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r18"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "r19"
+          }
+        ],
+        "failed_statuses": [
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400,
+          400
+        ],
+        "causes_omitted": 3
+      }
+    },
+    {
+      "id": "composite-response-code-limits",
+      "description": "A card number as errorCode, one of 81 characters, one with a non-ASCII letter, one only in the second item and an empty referenceId give nothing.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "4111111111111111"
+                }
+              ]
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                }
+              ]
+            },
+            {
+              "referenceId": "c",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "C\u00d3DIGO"
+                }
+              ]
+            },
+            {
+              "referenceId": "d",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "message": "x"
+                },
+                {
+                  "errorCode": "NOT_FOUND"
+                }
+              ]
+            },
+            {
+              "referenceId": "",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "a"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "b"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "c"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "d"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request"
+          }
+        ],
+        "failed_statuses": [
+          400,
+          400,
+          400,
+          400,
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-other-statuses",
+      "description": "A 3xx other than 304 falls to ANY; a 429 is decided as a received one, with no Retry-After.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 300,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 429,
+              "httpHeaders": {
+                "Retry-After": "30"
+              },
+              "body": [
+                {
+                  "errorCode": "REQUEST_LIMIT_EXCEEDED"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 500,
+            "slug": "internal",
+            "referenceId": "a"
+          },
+          {
+            "status": 503,
+            "slug": "upstream-unavailable",
+            "referenceId": "b",
+            "upstreamCode": "REQUEST_LIMIT_EXCEEDED"
+          }
+        ],
+        "failed_statuses": [
+          300,
+          429
+        ]
+      }
+    }
+  ]
+}

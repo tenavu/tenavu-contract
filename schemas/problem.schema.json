@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tenavu:schema:problem:1.0",
   "title": "tenavu problem",
-  "description": "The error body of the tenavu contract 1.0: RFC 9457 Problem Details, media type application/problem+json. Never carries error.description, error.detailedDescription, a stack trace or the body of a called system, except a problem whose type starts with a base listed in tenavu.errors.trusted_type_bases and the message of the application's own raise-error. Draft, 2026-12-02.",
+  "description": "The error body of the tenavu contract 1.0: RFC 9457 Problem Details, media type application/problem+json. Never carries error.description, error.detailedDescription, a stack trace or the body of a called system, except a problem whose type starts with a base listed in tenavu.errors.trusted_type_bases, the referenceId and upstreamCode of a composite response and the message of the application's own raise-error. Draft, 2026-12-02.",
   "type": "object",
   "required": [
     "type",
@@ -79,7 +79,7 @@
       "minLength": 1
     },
     "causes": {
-      "description": "The failed parts of a composite error.",
+      "description": "The failed parts of a composite error or of a composite response.",
       "type": "array",
       "maxItems": 20,
       "items": {
@@ -93,7 +93,9 @@
           "detail": {"type": "string"},
           "code": {"type": "string", "minLength": 1},
           "origin": {"type": "string", "minLength": 1},
-          "route": {"type": "integer", "minimum": 0}
+          "route": {"type": "integer", "minimum": 0},
+          "referenceId": {"type": "string", "minLength": 1},
+          "upstreamCode": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,80}$"}
         }
       }
     },
