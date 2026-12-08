@@ -320,7 +320,7 @@
                 "required": ["status", "slug"],
                 "additionalProperties": false,
                 "properties": {
-                  "status": {"type": "integer"},
+                  "status": {"type": "integer", "minimum": 400, "maximum": 599, "not": {"const": 408}},
                   "slug": {"type": "string"},
                   "code": {"type": "string"},
                   "referenceId": {"type": "string"},

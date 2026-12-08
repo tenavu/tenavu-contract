@@ -603,6 +603,149 @@
         ],
         "causes_omitted": 3
       }
+    },
+    {
+      "id": "composite-response-code-limits",
+      "description": "A card number as errorCode, one of 81 characters, one with a non-ASCII letter, one only in the second item and an empty referenceId give nothing.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "4111111111111111"
+                }
+              ]
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                }
+              ]
+            },
+            {
+              "referenceId": "c",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "errorCode": "C\u00d3DIGO"
+                }
+              ]
+            },
+            {
+              "referenceId": "d",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": [
+                {
+                  "message": "x"
+                },
+                {
+                  "errorCode": "NOT_FOUND"
+                }
+              ]
+            },
+            {
+              "referenceId": "",
+              "httpStatusCode": 400,
+              "httpHeaders": {},
+              "body": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "a"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "b"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "c"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request",
+            "referenceId": "d"
+          },
+          {
+            "status": 400,
+            "slug": "invalid-request"
+          }
+        ],
+        "failed_statuses": [
+          400,
+          400,
+          400,
+          400,
+          400
+        ]
+      }
+    },
+    {
+      "id": "composite-response-other-statuses",
+      "description": "A 3xx other than 304 falls to ANY; a 429 is decided as a received one, with no Retry-After.",
+      "input": {
+        "response": {
+          "compositeResponse": [
+            {
+              "referenceId": "a",
+              "httpStatusCode": 300,
+              "httpHeaders": {},
+              "body": []
+            },
+            {
+              "referenceId": "b",
+              "httpStatusCode": 429,
+              "httpHeaders": {
+                "Retry-After": "30"
+              },
+              "body": [
+                {
+                  "errorCode": "REQUEST_LIMIT_EXCEEDED"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "partial",
+        "causes": [
+          {
+            "status": 500,
+            "slug": "internal",
+            "referenceId": "a"
+          },
+          {
+            "status": 503,
+            "slug": "upstream-unavailable",
+            "referenceId": "b",
+            "upstreamCode": "REQUEST_LIMIT_EXCEEDED"
+          }
+        ],
+        "failed_statuses": [
+          300,
+          429
+        ]
+      }
     }
   ]
 }

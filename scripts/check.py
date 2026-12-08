@@ -375,7 +375,7 @@ def composite_response(response):
             cause["referenceId"] = item["referenceId"]
         if isinstance(body, list) and body and isinstance(body[0], dict):
             code = body[0].get("errorCode")
-            if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}", code):
+            if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}", code) and not holds_pan(code):
                 cause["upstreamCode"] = code
         causes.append(cause)
     out = {"outcome": "partial" if failed else "success", "causes": causes,
