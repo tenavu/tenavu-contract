@@ -45,14 +45,14 @@
       "type": "string"
     },
     "trace_id": {
-      "description": "W3C trace id when the event happens inside a trace and the runtime gives the connector a supported way to read it; never made up. Maps to TraceId.",
+      "description": "W3C trace id when the event happens inside a trace and the runtime gives the connector a supported way to read it; never made up, never all zeros, and written with span_id or not at all. Maps to TraceId.",
       "type": "string",
-      "pattern": "^[0-9a-f]{32}$"
+      "pattern": "^(?!0{32})[0-9a-f]{32}$"
     },
     "span_id": {
       "description": "Written as trace_id is. Maps to SpanId.",
       "type": "string",
-      "pattern": "^[0-9a-f]{16}$"
+      "pattern": "^(?!0{16})[0-9a-f]{16}$"
     },
     "otel.event.name": {
       "description": "Event name; makes the record an OpenTelemetry Event (EventName). Lowercase, dotted, no dynamic values. tenavu.audit is reserved for audit events.",
@@ -458,6 +458,10 @@
       "pattern": "^[A-Z][A-Z0-9_-]*:[A-Z][A-Z0-9_]*$",
       "maxLength": 64
     }
+  },
+  "dependentRequired": {
+    "trace_id": ["span_id"],
+    "span_id": ["trace_id"]
   },
   "allOf": [
     {
