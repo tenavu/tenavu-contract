@@ -467,7 +467,7 @@ Sort code, account number, postcode, driving licence and passport are matched by
 - **`title`** is fixed per `type` (section 3.1.3), in English.
 - **`detail`** says something useful on every default row (the table of details below); a row of a company or of an application may replace it.
 - **`correlationId`** always; **`errors[]`** (`detail` plus `pointer`, `parameter` or `header`) holds only what the application passes: a connector NEVER builds it from an error's text.
-- **Extensions of the family**, all optional: `code`, the company's own error code: the one passed up from a trusted problem (below), otherwise the one of the row that decided the response; `origin`, always written by a connector: the `service.name` passed up from a trusted problem, otherwise the application's own; `causes` and `causes_omitted` (composite errors and composite responses, below).
+- **Extensions of the family**, all optional: `code`, the company's own error code: the one passed up from a trusted problem (below), otherwise the one of the row that decided the response (of the default rows only one has a code, `UPSTREAM_AUTH`, below); `origin`, always written by a connector: the `service.name` passed up from a trusted problem, otherwise the application's own; `causes` and `causes_omitted` (composite errors and composite responses, below).
 - **One object.** What the application's developer gets from the connector is what the client gets, complete for 4xx and 5xx: a connector NEVER removes members by status or by API layer. A company that wants to say less builds its own object; without that, `origin` and passed-up `causes` show internal application names to the outermost caller.
 - **Floor:** NEVER `error.description`, `error.detailedDescription`, a stack trace or the body of a called system, with three exceptions: a trusted-base problem passed up (below), the `referenceId` and `upstreamCode` of a composite response (below), and the message of the application's own `raise-error` ([section 5](https://www.rfc-editor.org/rfc/rfc9457#section-5)); status always 4xx or 5xx, and NEVER 408.
 
@@ -492,12 +492,14 @@ Sort code, account number, postcode, driving licence and passport are matched by
 | What came from below | The application returns | Why |
 |---|---|---|
 | 4xx other than 401, 403, 407, 408 and 429 (`HTTP:BAD_REQUEST`, `HTTP:NOT_FOUND`, 409, 422…) | the same status; a 408 from below becomes 504 `upstream-timeout` (NEVER 408) | in an API-led chain a 4xx from below is almost always the client's intent |
-| 401, 403, 407 (`HTTP:UNAUTHORIZED`, `HTTP:FORBIDDEN`) | 500 `internal` | the application's own credential failed; passed up, the client would renew its own token in a loop |
+| 401, 403, 407 (`HTTP:UNAUTHORIZED`, `HTTP:FORBIDDEN`) | 500 `internal`, `code` `UPSTREAM_AUTH` | the application's own credential failed; passed up, the client would renew its own token in a loop |
 | 429 (`HTTP:TOO_MANY_REQUESTS`) | 503 `upstream-unavailable`, with `Retry-After` when present | |
 | 500, 501, 502 (`HTTP:INTERNAL_SERVER_ERROR`, `HTTP:BAD_GATEWAY`) | 502 `upstream-error` | a 500 from the application becomes its own bug; a 502, a failure below it |
 | 503, 504 (`HTTP:SERVICE_UNAVAILABLE`, `HTTP:GATEWAY_TIMEOUT`) | 503, 504 | passed through |
 | no response: `*:TIMEOUT` | **504** `upstream-timeout` | [RFC 9110 15.6.5](https://www.rfc-editor.org/rfc/rfc9110.html#status.504); NEVER 408, which is a slow client ([15.5.9](https://www.rfc-editor.org/rfc/rfc9110.html#status.408)) |
 | no response: `*:CONNECTIVITY`, `*:RETRY_EXHAUSTED` | **503** `upstream-unavailable` | |
+
+**A credential that failed below.** The default row of 401, 403 and 407 is the only default row with a `code`, `UPSTREAM_AUTH`: it tells the applications above that a credential was refused further down, so a retry will not help, and carries nothing of the lower body. It reaches them as any `code` from a trusted base does, and so reaches the outermost caller too; a company that does not want that gives its own row for those statuses or builds its own object.
 
 **Retries.** An error that is `*:RETRY_EXHAUSTED` and carries the error that was retried (`error.suppressedErrors`, the first one) is decided as that error is, with its response when it had one: a 404 retried by `until-successful` is a 404, and a timeout is a 504. With no suppressed error, the `*:RETRY_EXHAUSTED` row decides. An application row keyed by the `RETRY_EXHAUSTED` type, exact or `*:RETRY_EXHAUSTED`, still wins. The message of a retried `raise-error`, the response headers and the upstream body are those of the retried error.
 

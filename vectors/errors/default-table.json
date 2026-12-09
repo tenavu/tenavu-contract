@@ -207,7 +207,8 @@
       },
       "expected": {
         "status": 500,
-        "slug": "internal"
+        "slug": "internal",
+        "code": "UPSTREAM_AUTH"
       }
     },
     {
@@ -220,7 +221,8 @@
       },
       "expected": {
         "status": 500,
-        "slug": "internal"
+        "slug": "internal",
+        "code": "UPSTREAM_AUTH"
       }
     },
     {
@@ -232,7 +234,8 @@
       },
       "expected": {
         "status": 500,
-        "slug": "internal"
+        "slug": "internal",
+        "code": "UPSTREAM_AUTH"
       }
     },
     {
