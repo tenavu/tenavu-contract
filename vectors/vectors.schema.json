@@ -531,7 +531,8 @@
       "debug_match",
       "debug_line",
       "debug_cap",
-      "debug_client_start_payload"
+      "debug_client_start_payload",
+      "trace_context"
      ]
     },
         "input": {
@@ -539,6 +540,7 @@
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
+            "traceparent": {"description": "What the runtime gives; null when it gives none.", "type": ["string", "null"]},
             "trace_point": {
        "enum": [
         "server.end",
@@ -938,6 +940,7 @@
      "additionalProperties": false,
      "minProperties": 1,
      "properties": {
+            "trace_id": {"type": ["string", "null"]}, "span_id": {"type": ["string", "null"]},
       "outcome": {
        "type": "string"
       },

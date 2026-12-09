@@ -661,6 +661,11 @@ def never_written(call):
     return [v for v in values if v]
 
 
+def trace_context(value):
+    m = re.fullmatch(r"00-(?!0{32})([0-9a-f]{32})-(?!0{16})([0-9a-f]{16})-[0-9a-f]{2}", value or "")
+    return {"trace_id": m and m.group(1), "span_id": m and m.group(2)}
+
+
 def automatic_points(operation):
     """The trace points of an automatic call, from the table of "Automatic events"."""
     prefix, element = operation.split(":")
@@ -720,6 +725,7 @@ for f in sorted(glob.glob(str(root / "vectors" / "*" / "*.json"))):
                    "debug_match": lambda: debug_match(inp),
                    "debug_line": lambda: debug_line(inp),
                    "debug_cap": lambda: debug_cap(inp),
+                   "trace_context": lambda: trace_context(inp["traceparent"]),
                    "debug_client_start_payload": lambda: debug_client_start_payload(inp)}[rule]()
             if got != exp:
                 fail(f"{c['id']}: the contract's rule gives {got}")

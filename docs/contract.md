@@ -39,7 +39,7 @@ One event per log record, with flat dotted keys at the top level, named after th
 | `timestamp` | yes | Timestamp | RFC 3339, UTC, milliseconds |
 | `severity_text`, `severity_number` | yes | SeverityText, SeverityNumber | TRACE 1, DEBUG 5, INFO 9, WARN 13, ERROR 17; no FATAL |
 | `body` | yes | Body | the message, already masked |
-| `trace_id`, `span_id` | inside a trace, when readable | TraceId, SpanId | lowercase hex; written only when the runtime gives the connector a supported way to read them, NEVER made up |
+| `trace_id`, `span_id` | inside a trace, when readable | TraceId, SpanId | lowercase hex, both or neither; written only when the runtime gives the connector a supported way to read them, NEVER made up. From a W3C `traceparent` of version `00`, whatever its sampled flag; a value that is not one, or with an id of all zeros, gives neither. `span_id` is the span the runtime gives for the element that writes the event |
 | `otel.event.name` | no | EventName | the [`otel.event.name`](https://opentelemetry.io/docs/specs/semconv/registry/attributes/otel/) attribute fills EventName from logging libraries; fixed name, no dynamic values ([events](https://opentelemetry.io/docs/specs/semconv/general/events/)) |
 | `service.name`, `deployment.environment.name` | yes | Resource | Stable; the application name and `tenavu.environment.name` |
 | `service.version` | no | Resource | Stable; `tenavu.service.version` |

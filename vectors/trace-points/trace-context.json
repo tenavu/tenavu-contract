@@ -1,0 +1,103 @@
+{
+  "contract": "1.0",
+  "kind": "trace-points",
+  "description": "trace_id and span_id from a W3C traceparent (section 1, field table).",
+  "cases": [
+    {
+      "id": "trace-sampled",
+      "description": "A sampled traceparent.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+      },
+      "expected": {
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7"
+      }
+    },
+    {
+      "id": "trace-unsampled",
+      "description": "The sampled flag is not read.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+      },
+      "expected": {
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7"
+      }
+    },
+    {
+      "id": "trace-none",
+      "description": "The runtime gives none.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": null
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    },
+    {
+      "id": "trace-zero-trace",
+      "description": "A trace id of all zeros.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-00000000000000000000000000000000-00f067aa0ba902b7-01"
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    },
+    {
+      "id": "trace-zero-span",
+      "description": "A span id of all zeros.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01"
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    },
+    {
+      "id": "trace-version",
+      "description": "Another version.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    },
+    {
+      "id": "trace-uppercase",
+      "description": "Uppercase hex.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01"
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    },
+    {
+      "id": "trace-trailing",
+      "description": "Something after the flags.",
+      "rule": "trace_context",
+      "input": {
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-x"
+      },
+      "expected": {
+        "trace_id": null,
+        "span_id": null
+      }
+    }
+  ]
+}
