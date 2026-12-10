@@ -207,6 +207,7 @@
           {
             "status": 500,
             "slug": "internal",
+            "code": "UPSTREAM_AUTH",
             "referenceId": "a",
             "upstreamCode": "INVALID_SESSION_ID"
           },

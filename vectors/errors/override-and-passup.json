@@ -97,6 +97,7 @@
       "expected": {
         "status": 500,
         "slug": "internal",
+        "code": "UPSTREAM_AUTH",
         "type": "https://api.acme.com/problems/internal",
         "body_from_below": false
       }
@@ -316,6 +317,18 @@
       }
     },
     {
+      "id": "passup-upstream-auth-code",
+      "description": "A credential refused further down reaches the layer above as the code of the problem it receives.",
+      "scenario": "called",
+      "config": {"type_base": "https://api.acme.com/problems/", "trusted_type_bases": ["https://api.acme.com/problems/"], "service_name": "orders-prc-api"},
+      "input": {
+        "error_type": "HTTP:INTERNAL_SERVER_ERROR",
+        "response_status": 500,
+        "response_problem": {"type": "https://api.acme.com/problems/internal", "title": "Internal error", "status": 500, "code": "UPSTREAM_AUTH", "origin": "orders-sys-api"}
+      },
+      "expected": {"status": 502, "slug": "upstream-error", "body_from_below": false, "code": "UPSTREAM_AUTH", "origin": "orders-sys-api"}
+    },
+    {
       "id": "passup-after-401-nothing",
       "description": "After a 401 from below nothing of the lower body passes up, its code and origin included.",
       "scenario": "called",
@@ -325,7 +338,7 @@
         "response_status": 401,
         "response_problem": {"type": "https://api.acme.com/problems/x", "title": "X", "status": 401, "code": "SYS-1", "origin": "payments-sys-api"}
       },
-      "expected": {"status": 500, "slug": "internal", "body_from_below": false, "code": null, "origin": "orders-prc-api"}
+      "expected": {"status": 500, "slug": "internal", "body_from_below": false, "code": "UPSTREAM_AUTH", "origin": "orders-prc-api"}
     },
     {
       "id": "passup-invalid-member",
