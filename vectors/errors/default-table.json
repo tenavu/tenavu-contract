@@ -120,7 +120,8 @@
       },
       "expected": {
         "status": 500,
-        "slug": "internal"
+        "slug": "internal",
+        "code": null
       }
     },
     {
@@ -340,7 +341,8 @@
       },
       "expected": {
         "status": 500,
-        "slug": "internal"
+        "slug": "internal",
+        "code": null
       }
     },
     {
@@ -460,6 +462,87 @@
       "scenario": "called",
       "input": {"error_type": "MULE:RETRY_EXHAUSTED"},
       "expected": {"status": 503, "slug": "upstream-unavailable"}
+    },
+    {
+      "id": "called-credential-type-without-status",
+      "description": "HTTP:UNAUTHORIZED with no response status falls to ANY: no code.",
+      "scenario": "called",
+      "input": {
+        "error_type": "HTTP:UNAUTHORIZED"
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal",
+        "code": null
+      }
+    },
+    {
+      "id": "composite-refused-credentials",
+      "description": "Children refused with 401 and 403 share one default row: its code stays.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [
+          {
+            "error_type": "HTTP:UNAUTHORIZED",
+            "response_status": 401
+          },
+          {
+            "error_type": "HTTP:FORBIDDEN",
+            "response_status": 403
+          }
+        ]
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal",
+        "code": "UPSTREAM_AUTH",
+        "causes": [
+          {
+            "status": 500,
+            "code": "UPSTREAM_AUTH",
+            "route": 0
+          },
+          {
+            "status": 500,
+            "code": "UPSTREAM_AUTH",
+            "route": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "composite-refused-and-other-500",
+      "description": "A 401 child and an own 500 child give 500 from two rows: no code on the composite.",
+      "scenario": "called",
+      "input": {
+        "error_type": "MULE:COMPOSITE_ROUTING",
+        "children": [
+          {
+            "error_type": "HTTP:UNAUTHORIZED",
+            "response_status": 401
+          },
+          {
+            "error_type": "MULE:EXPRESSION"
+          }
+        ]
+      },
+      "expected": {
+        "status": 500,
+        "slug": "internal",
+        "code": null,
+        "causes": [
+          {
+            "status": 500,
+            "code": "UPSTREAM_AUTH",
+            "route": 0
+          },
+          {
+            "status": 500,
+            "route": 1
+          }
+        ]
+      }
     },
     {
       "id": "composite-same-status",
