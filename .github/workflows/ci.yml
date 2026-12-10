@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   workflows:
-    uses: tenavu/.github/.github/workflows/actionlint.yml@369e5942a2db5494c7b98450c8ac5c003446696f # v0.1.0
+    uses: tenavu/.github/.github/workflows/actionlint.yml@ae0ab77252671d9527f2c96f3fea00d9927b787e # v0.2.0
     permissions:
       contents: read
 
