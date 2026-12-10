@@ -500,12 +500,10 @@
         "causes": [
           {
             "status": 500,
-            "code": "UPSTREAM_AUTH",
             "route": 0
           },
           {
             "status": 500,
-            "code": "UPSTREAM_AUTH",
             "route": 1
           }
         ]
@@ -534,7 +532,6 @@
         "causes": [
           {
             "status": 500,
-            "code": "UPSTREAM_AUTH",
             "route": 0
           },
           {
