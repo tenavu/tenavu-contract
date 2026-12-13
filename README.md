@@ -1,6 +1,6 @@
 # tenavu-contract
 
-The common contract of the **tenavu** family of open-source Mule 4 connectors (`tenavu-logger`, `tenavu-errors`, `tenavu-audit`): one log event, one data policy, one error body and one audit event, so that every connector, and any log backend, agrees on the same shapes. Apache-2.0. Version **1.0.0**, the tag `v1.0.0`. The three connectors follow it. Their version is `1.0.0-SNAPSHOT`, to try.
+The common contract of the **tenavu** family of open-source Mule 4 connectors (`tenavu-logger`, `tenavu-errors`, `tenavu-audit`): one log event, one data policy, one error body and one audit event, so that every connector, and any log backend, agrees on the same shapes. Apache-2.0. Version **1.0.0**, the tag `v1.0.0`. The three connectors follow it.
 
 | Part | Schema | Implemented by |
 |---|---|---|
