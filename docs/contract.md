@@ -1,4 +1,4 @@
-# tenavu contract 1.0 (draft)
+# tenavu contract 1.0
 
 The contract every tenavu connector implements: the log event, the data policy, the error body and the audit event. The JSON Schemas in [`schemas/`](../schemas) are the normative part; this document explains them. **MUST** and **NEVER** bind a connector, and so do the procedures of the data policy section (the detector table, the `pan` procedure, the order of detectors and rules, strict mode, how layers combine) and the lookup order of the error table: the conformance vectors test them. Everything else is a default that a company or an application may change.
 
@@ -607,6 +607,6 @@ What every audit event holds. How the application gives each value, and what a c
 ## 5. Versioning
 
 - **SemVer of the contract**, independent of the connectors. Major: a field removed or renamed, a meaning changed, a default loosened. Minor: an optional field, a slug, a detector or a pack added. Patch: text only. A consumer validates an event with the schema of the version in its `tenavu.contract.version`: an older schema rejects a `tenavu.*` or `otel.*` field added in a later minor. Policy and pack files carry only a format number (`tenavu_policy`, `tenavu_pack`), which changes only in a major, so validate them with the schema of the contract version the connector implements.
-- The debug session (section 1) is a minor addition: its field `tenavu.debug_session` is optional, and an application that sets none of its properties never writes it, so a consumer of an older minor sees no change. While the contract is a draft of 1.0 it is part of 1.0, and so is the reservation of the logger category `debug`, a change of meaning accepted while 1.0 is a draft.
+- The debug session (section 1) shows what an optional field is: its field `tenavu.debug_session` is optional, and an application that sets none of its properties never writes it, so a consumer of an older minor sees no change. It is part of 1.0, and so is the reservation of the logger category `debug`.
 - Every event carries `tenavu.contract.version` (major.minor). Each connector embeds a copy of the schema of the version it implements and tests its own events against it; there is no runtime dependency.
 - Schemas are published at a stable URL per tag of this repository.
